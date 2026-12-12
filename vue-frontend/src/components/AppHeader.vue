@@ -1,11 +1,14 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import { useTheme } from '../composables/useTheme'
 import AppIcon from './AppIcon.vue'
+import ManageSafetyDialog from './ManageSafetyDialog.vue'
 
 const authStore = useAuthStore()
 const { mode, cycle } = useTheme()
+
+const showSafety = ref(false)
 
 const themeInfo = computed(() => ({
   system: { icon: 'system', label: 'Theme: system' },
@@ -34,6 +37,16 @@ const themeInfo = computed(() => ({
         </button>
 
         <template v-if="authStore.isLoggedIn">
+          <button
+            type="button"
+            class="btn btn-ghost btn-icon"
+            aria-label="Blocked and muted accounts"
+            title="Blocked and muted accounts"
+            @click="showSafety = true"
+          >
+            <AppIcon name="shield" />
+          </button>
+
           <span class="user-chip">
             <span class="avatar" aria-hidden="true">{{ authStore.displayName.charAt(0).toUpperCase() }}</span>
             <span class="email" :title="authStore.email">{{ authStore.displayName }}</span>
@@ -45,6 +58,8 @@ const themeInfo = computed(() => ({
         </template>
       </div>
     </div>
+
+    <ManageSafetyDialog :open="showSafety" @close="showSafety = false" />
   </header>
 </template>
 

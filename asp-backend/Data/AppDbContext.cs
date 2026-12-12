@@ -16,6 +16,12 @@ namespace JustOne.Data
 
         public DbSet<Comment> Comments => Set<Comment>();
 
+        public DbSet<Report> Reports => Set<Report>();
+
+        public DbSet<UserBlock> UserBlocks => Set<UserBlock>();
+
+        public DbSet<UserMute> UserMutes => Set<UserMute>();
+
         protected override void OnModelCreating(ModelBuilder builder)
         {
             base.OnModelCreating(builder);
@@ -26,6 +32,13 @@ namespace JustOne.Data
             builder.Entity<RefreshToken>().HasIndex(t => t.Token).IsUnique();
             builder.Entity<RefreshToken>().HasIndex(t => t.UserId);
             builder.Entity<GuestbookEntry>().HasIndex(e => e.UserId);
+
+            builder.Entity<Report>().HasIndex(r => new { r.TargetType, r.TargetId });
+            builder.Entity<Report>().Property(r => r.Reason).HasMaxLength(200);
+
+            // One block/mute per pair - the controller upserts instead of erroring on a repeat.
+            builder.Entity<UserBlock>().HasIndex(b => new { b.BlockerId, b.BlockedId }).IsUnique();
+            builder.Entity<UserMute>().HasIndex(m => new { m.MuterId, m.MutedId }).IsUnique();
         }
 
         protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)

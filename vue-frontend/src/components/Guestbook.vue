@@ -3,6 +3,8 @@ import { ref, computed, onMounted } from 'vue'
 import apiClient from '../api/axios'
 import { useToast } from '../composables/useToast'
 import AppIcon from './AppIcon.vue'
+import EntryMenu from './EntryMenu.vue'
+import ReportDialog from './ReportDialog.vue'
 
 // Must match the [StringLength] on CreateGuestbookEntryRequest in the backend.
 const MAX_LENGTH = 2000
@@ -14,6 +16,9 @@ const newMessage = ref('')
 const isLoading = ref(false)
 const isSubmitting = ref(false)
 const errorMessage = ref('')
+
+const reportTarget = ref(null)
+const isReporting = ref(false)
 
 const canPost = computed(() => newMessage.value.trim().length > 0 && !isSubmitting.value)
 
@@ -57,6 +62,55 @@ function formatDate(dateString) {
     hour: '2-digit',
     minute: '2-digit'
   })
+}
+
+// Removes every entry by this author right away - used after a mute or a block, so the
+// person doesn't keep showing up without a refresh.
+function removeEntriesBy(authorId) {
+  entries.value = entries.value.filter((e) => e.authorId !== authorId)
+}
+
+function openReport(entry) {
+  reportTarget.value = entry
+}
+
+async function submitReport(reason) {
+  if (!reportTarget.value) return
+
+  isReporting.value = true
+  try {
+    await apiClient.post('/reports', {
+      targetType: 'guestbookEntry',
+      targetId: reportTarget.value.id,
+      reason
+    })
+    reportTarget.value = null
+    showToast('Thanks, we received your report.')
+  } catch {
+    showToast('The report could not be sent. Please try again.')
+  } finally {
+    isReporting.value = false
+  }
+}
+
+async function muteAuthor(entry) {
+  try {
+    await apiClient.post('/mutes', { userId: entry.authorId })
+    removeEntriesBy(entry.authorId)
+    showToast(`You won't see ${entry.authorName}'s entries anymore.`)
+  } catch {
+    showToast('Could not mute this person. Please try again.')
+  }
+}
+
+async function blockAuthor(entry) {
+  try {
+    await apiClient.post('/blocks', { userId: entry.authorId })
+    removeEntriesBy(entry.authorId)
+    showToast(`${entry.authorName} is blocked.`)
+  } catch {
+    showToast('Could not block this person. Please try again.')
+  }
 }
 
 onMounted(fetchEntries)
@@ -106,7 +160,7 @@ onMounted(fetchEntries)
       <ul v-else class="entries">
         <li v-for="entry in entries" :key="entry.id" class="entry" :class="{ own: entry.isOwn }">
           <span class="avatar" aria-hidden="true">{{ entry.authorName.charAt(0).toUpperCase() }}</span>
-          <div>
+          <div class="body">
             <div class="who">
               <strong>{{ entry.authorName }}</strong>
               <span v-if="entry.isOwn" class="you">You</span>
@@ -114,9 +168,22 @@ onMounted(fetchEntries)
             </div>
             <p>{{ entry.message }}</p>
           </div>
+          <EntryMenu
+            v-if="!entry.isOwn"
+            @report="openReport(entry)"
+            @mute="muteAuthor(entry)"
+            @block="blockAuthor(entry)"
+          />
         </li>
       </ul>
     </div>
+
+    <ReportDialog
+      :open="!!reportTarget"
+      :busy="isReporting"
+      @submit="submitReport"
+      @cancel="reportTarget = null"
+    />
   </section>
 </template>
 
@@ -146,13 +213,18 @@ onMounted(fetchEntries)
 }
 
 .entry {
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr);
+  display: flex;
+  align-items: flex-start;
   gap: 10px;
   padding: var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface-sunken);
+}
+
+.entry .body {
+  flex: 1;
+  min-width: 0;
 }
 
 .entry.own {

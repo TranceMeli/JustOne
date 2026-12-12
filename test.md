@@ -1,13 +1,13 @@
 # Tests
 
-JustOne has automated tests for both halves of the app: **46 backend tests** (xUnit) and **57 frontend tests** (Vitest). All of them run without a browser, without a real database and without network access – a full run takes about 10 seconds.
+JustOne has automated tests for both halves of the app: **60 backend tests** (xUnit) and **72 frontend tests** (Vitest), plus 4 end-to-end tests. The backend and frontend suites run without a browser, without a real database and without network access – a full run of both takes about 10 seconds.
 
 | | Backend | Frontend |
 | --- | --- | --- |
 | Framework | xUnit, `Microsoft.AspNetCore.Mvc.Testing` | Vitest, Vue Test Utils, jsdom |
 | Location | [`tests/JustOne.Tests`](tests/JustOne.Tests) | [`vue-frontend/tests`](vue-frontend/tests) |
 | Kind | Integration tests through the real HTTP pipeline + unit tests | Component and logic tests with a mocked API |
-| Tests | 46 ✓ | 57 ✓ |
+| Tests | 60 ✓ | 72 ✓ |
 
 ## Running the tests
 
@@ -93,6 +93,17 @@ $env:E2E_SCREENSHOTS=1; npm run test:e2e; Remove-Item Env:E2E_SCREENSHOTS   # Po
 | Missing post | Comments on a non-existent post → `404` |
 | Public guestbook | Entries of one user are visible to everybody |
 
+**Safety: report, block, mute** – [`SafetyTests.cs`](tests/JustOne.Tests/SafetyTests.cs)
+
+| Test | Checks |
+| --- | --- |
+| Blocking | Listed, reversible, idempotent, can't target yourself or an unknown user |
+| Block effect | A blocked user gets `403` commenting on the blocker's posts; the blocker stops seeing their old comments; someone else still sees them |
+| Muting | Same list/idempotency guarantees as blocking, but **silent**: the muted person is never told, can still comment, and still sees their own comments |
+| Mute/block effect on the guestbook | A muted or blocked author's entries disappear only from that one viewer's list |
+| Reporting | A comment or guestbook entry can be reported with a reason; unknown target type, missing target and an empty reason are all rejected (`400`/`404`) |
+| Auth | Every safety endpoint requires a token |
+
 **Unit tests** – [`UnitTests.cs`](tests/JustOne.Tests/UnitTests.cs)
 
 | Test | Checks |
@@ -127,16 +138,20 @@ $env:E2E_SCREENSHOTS=1; npm run test:e2e; Remove-Item Env:E2E_SCREENSHOTS   # Po
 | `Comments` | Names and "You" badge, empty state, **Enter** sends, **Shift+Enter** doesn't, text is kept when sending fails, emoji picker |
 | `Guestbook` | Public hint, everyone's entries, own entry marked, new entry on top, empty state |
 | `Login` | Visible labels, login with the entered data, demo button logs in as Anna, wrong password explained, switch to registration |
+| `EntryMenu` | Opens on click, emits the chosen action and closes, closes on an outside click |
+| `ReportDialog` | Defaults to the first reason, submits the chosen one, cancel sends nothing |
+| `ManageSafetyDialog` | Loads blocked/muted accounts when opened, unblock/unmute updates the list, empty states |
+| `Comments` / `Guestbook` safety menu | Menu only on others' items; block/mute removes every item by that author right away; report sends the right target type and ID; a `403` while commenting explains the block |
 
 ## Results
 
-### Backend – 46 passed
+### Backend – 60 passed
 
-![Backend test run: 46 passed](docs/tests/backend-tests.png)
+![Backend test run: 60 passed](docs/tests/backend-tests.png)
 
-### Frontend – 57 passed
+### Frontend – 72 passed
 
-![Frontend test run: 57 passed](docs/tests/frontend-tests.png)
+![Frontend test run: 72 passed](docs/tests/frontend-tests.png)
 
 ### End-to-end – 4 passed
 
@@ -161,6 +176,8 @@ Taken by the end-to-end tests themselves, right after the assertions of each ste
 ## Not covered yet
 
 - Image uploads in the end-to-end tests (they only use text posts).
+- Report/block/mute in the end-to-end tests (covered by xUnit and Vitest instead).
+- A moderation queue for reports – they are stored and can be queried directly, but nothing in the app lists them yet.
 - The `Register` component and the moderation endpoint that **replaces** another user's image (`PUT /api/posts/{id}`).
 - Automated accessibility checks (e.g. axe) – contrast and labels are covered by the design tokens and the component tests above, but not scanned.
 - Code coverage reports (`dotnet test --collect:"XPlat Code Coverage"` and `@vitest/coverage-v8` would add them).

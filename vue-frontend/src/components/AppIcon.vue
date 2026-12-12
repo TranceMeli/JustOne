@@ -25,7 +25,12 @@ const glyphs = {
   system: 'computer',
   image: 'image',
   text: 'notes',
-  quote: 'format_quote'
+  quote: 'format_quote',
+  more: 'more_vert',
+  flag: 'flag',
+  mute: 'volume_off',
+  block: 'block',
+  shield: 'shield'
 }
 </script>
 

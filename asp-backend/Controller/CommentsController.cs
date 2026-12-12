@@ -25,16 +25,20 @@ public class CommentsController(AppDbContext db) : ControllerBase
             return NotFound("Post not found.");
         }
 
+        // Hide authors the requester has blocked or muted - a mute is silent, a block is mutual
+        // (see SafetyController); either way their old comments should stop showing up for you.
+        var hidden = await HiddenAuthorIdsAsync();
+
         // Join against the Identity user table to show the author of each comment.
         var rows = await db.Comments
-            .Where(c => c.PostId == postId)
+            .Where(c => c.PostId == postId && !hidden.Contains(c.UserId))
             .OrderBy(c => c.CreatedAt)
             .Join(db.Users, c => c.UserId, u => u.Id,
                 (c, u) => new { c.Id, c.Message, c.CreatedAt, c.UserId, u.FirstName, u.LastName, u.Email })
             .ToListAsync();
 
         var comments = rows.Select(r => new CommentResponse(
-            r.Id, r.Message, r.CreatedAt, UserNames.Display(r.FirstName, r.LastName, r.Email), r.UserId == UserId));
+            r.Id, r.Message, r.CreatedAt, r.UserId, UserNames.Display(r.FirstName, r.LastName, r.Email), r.UserId == UserId));
 
         return Ok(comments);
     }
@@ -47,10 +51,17 @@ public class CommentsController(AppDbContext db) : ControllerBase
             return BadRequest("Message must not be empty.");
         }
 
-        var postExists = await db.Posts.AnyAsync(p => p.Id == postId);
-        if (!postExists)
+        var post = await db.Posts.FindAsync(postId);
+        if (post is null)
         {
             return NotFound("Post not found.");
+        }
+
+        // The post's owner blocked this commenter: blocking also withdraws the right to
+        // comment on that person's posts, not just hides their existing ones.
+        if (post.UserId != UserId && await db.UserBlocks.AnyAsync(b => b.BlockerId == post.UserId && b.BlockedId == UserId))
+        {
+            return Forbid();
         }
 
         var author = await db.Users.FindAsync(UserId);
@@ -71,6 +82,13 @@ public class CommentsController(AppDbContext db) : ControllerBase
         await db.SaveChangesAsync();
 
         return Ok(new CommentResponse(
-            comment.Id, comment.Message, comment.CreatedAt, UserNames.Display(author.FirstName, author.LastName, author.Email), true));
+            comment.Id, comment.Message, comment.CreatedAt, UserId, UserNames.Display(author.FirstName, author.LastName, author.Email), true));
+    }
+
+    private async Task<HashSet<string>> HiddenAuthorIdsAsync()
+    {
+        var blocked = db.UserBlocks.Where(b => b.BlockerId == UserId).Select(b => b.BlockedId);
+        var muted = db.UserMutes.Where(m => m.MuterId == UserId).Select(m => m.MutedId);
+        return (await blocked.Union(muted).ToListAsync()).ToHashSet();
     }
 }

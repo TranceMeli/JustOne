@@ -18,11 +18,15 @@ public class GuestbookController(AppDbContext db) : ControllerBase
 
     private string UserId => User.FindFirstValue(JwtRegisteredClaimNames.Sub)!;
 
-    // Public guestbook: every logged-in user sees the newest entries of everyone.
+    // Public guestbook: every logged-in user sees the newest entries of everyone - except
+    // authors this viewer has blocked or muted (SafetyController), who are filtered out here.
     [HttpGet]
     public async Task<IActionResult> GetEntries()
     {
+        var hidden = await HiddenAuthorIdsAsync();
+
         var rows = await db.GuestbookEntries
+            .Where(e => !hidden.Contains(e.UserId))
             .OrderByDescending(e => e.CreatedAt)
             .Take(MaxEntries)
             .Join(db.Users, e => e.UserId, u => u.Id,
@@ -30,7 +34,7 @@ public class GuestbookController(AppDbContext db) : ControllerBase
             .ToListAsync();
 
         var entries = rows.Select(r => new GuestbookEntryResponse(
-            r.Id, r.Message, r.CreatedAt, UserNames.Display(r.FirstName, r.LastName, r.Email), r.UserId == UserId));
+            r.Id, r.Message, r.CreatedAt, r.UserId, UserNames.Display(r.FirstName, r.LastName, r.Email), r.UserId == UserId));
 
         return Ok(entries);
     }
@@ -60,6 +64,13 @@ public class GuestbookController(AppDbContext db) : ControllerBase
         await db.SaveChangesAsync();
 
         return Ok(new GuestbookEntryResponse(
-            entry.Id, entry.Message, entry.CreatedAt, UserNames.Display(author.FirstName, author.LastName, author.Email), true));
+            entry.Id, entry.Message, entry.CreatedAt, UserId, UserNames.Display(author.FirstName, author.LastName, author.Email), true));
+    }
+
+    private async Task<HashSet<string>> HiddenAuthorIdsAsync()
+    {
+        var blocked = db.UserBlocks.Where(b => b.BlockerId == UserId).Select(b => b.BlockedId);
+        var muted = db.UserMutes.Where(m => m.MuterId == UserId).Select(m => m.MutedId);
+        return (await blocked.Union(muted).ToListAsync()).ToHashSet();
     }
 }

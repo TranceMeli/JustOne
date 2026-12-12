@@ -1,7 +1,10 @@
 <script setup>
 import { ref, computed, watch, nextTick } from 'vue'
 import apiClient from '../api/axios'
+import { useToast } from '../composables/useToast'
 import AppIcon from './AppIcon.vue'
+import EntryMenu from './EntryMenu.vue'
+import ReportDialog from './ReportDialog.vue'
 
 const props = defineProps({
   postId: { type: Number, default: null }
@@ -10,12 +13,17 @@ const props = defineProps({
 // Must match the [StringLength] on CreateCommentRequest in the backend.
 const MAX_LENGTH = 1000
 
+const { show: showToast } = useToast()
+
 const comments = ref([])
 const newMessage = ref('')
 const isLoading = ref(false)
 const isSubmitting = ref(false)
 const errorMessage = ref('')
 const showEmojis = ref(false)
+
+const reportTarget = ref(null)
+const isReporting = ref(false)
 
 const textarea = ref(null)
 const list = ref(null)
@@ -104,8 +112,11 @@ async function submitComment() {
     showEmojis.value = false
     nextTick(autoGrow)
     scrollToBottom()
-  } catch {
-    errorMessage.value = 'Your comment could not be sent. Your text is still here – please try again.'
+  } catch (err) {
+    errorMessage.value =
+      err.response?.status === 403
+        ? 'This person has blocked you, so you can no longer comment here.'
+        : 'Your comment could not be sent. Your text is still here – please try again.'
   } finally {
     isSubmitting.value = false
   }
@@ -118,6 +129,55 @@ function formatDate(dateString) {
     hour: '2-digit',
     minute: '2-digit'
   })
+}
+
+// Removes every comment by this author from the local list right away - used after a
+// mute or a block, so the person doesn't keep showing up without a refresh.
+function removeCommentsBy(authorId) {
+  comments.value = comments.value.filter((c) => c.authorId !== authorId)
+}
+
+function openReport(comment) {
+  reportTarget.value = comment
+}
+
+async function submitReport(reason) {
+  if (!reportTarget.value) return
+
+  isReporting.value = true
+  try {
+    await apiClient.post('/reports', {
+      targetType: 'comment',
+      targetId: reportTarget.value.id,
+      reason
+    })
+    reportTarget.value = null
+    showToast('Thanks, we received your report.')
+  } catch {
+    showToast('The report could not be sent. Please try again.')
+  } finally {
+    isReporting.value = false
+  }
+}
+
+async function muteAuthor(comment) {
+  try {
+    await apiClient.post('/mutes', { userId: comment.authorId })
+    removeCommentsBy(comment.authorId)
+    showToast(`You won't see ${comment.authorName}'s comments anymore.`)
+  } catch {
+    showToast('Could not mute this person. Please try again.')
+  }
+}
+
+async function blockAuthor(comment) {
+  try {
+    await apiClient.post('/blocks', { userId: comment.authorId })
+    removeCommentsBy(comment.authorId)
+    showToast(`${comment.authorName} is blocked and can no longer comment here.`)
+  } catch {
+    showToast('Could not block this person. Please try again.')
+  }
 }
 
 // Reload whenever the displayed post changes (e.g. a different photo opened in the modal).
@@ -145,7 +205,7 @@ watch(() => props.postId, fetchComments, { immediate: true })
     <ul v-else ref="list" class="comment-list">
       <li v-for="comment in comments" :key="comment.id" class="comment">
         <span class="avatar" aria-hidden="true">{{ comment.authorName.charAt(0).toUpperCase() }}</span>
-        <div>
+        <div class="body">
           <div class="who">
             <strong>{{ comment.authorName }}</strong>
             <span v-if="comment.isOwn" class="you">You</span>
@@ -153,6 +213,12 @@ watch(() => props.postId, fetchComments, { immediate: true })
           </div>
           <p class="message">{{ comment.message }}</p>
         </div>
+        <EntryMenu
+          v-if="!comment.isOwn"
+          @report="openReport(comment)"
+          @mute="muteAuthor(comment)"
+          @block="blockAuthor(comment)"
+        />
       </li>
     </ul>
 
@@ -209,6 +275,13 @@ watch(() => props.postId, fetchComments, { immediate: true })
         <span v-if="remaining < 200" :class="{ warn: remaining < 50 }">{{ remaining }} characters left</span>
       </div>
     </form>
+
+    <ReportDialog
+      :open="!!reportTarget"
+      :busy="isReporting"
+      @submit="submitReport"
+      @cancel="reportTarget = null"
+    />
   </section>
 </template>
 
@@ -287,9 +360,14 @@ h3 .icon {
 }
 
 .comment {
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr);
+  display: flex;
+  align-items: flex-start;
   gap: 10px;
+}
+
+.comment .body {
+  flex: 1;
+  min-width: 0;
 }
 
 .who {
