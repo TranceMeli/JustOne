@@ -206,4 +206,38 @@ public class PostsTests(JustOneFactory factory) : IClassFixture<JustOneFactory>
         Assert.Equal(HttpStatusCode.Forbidden, byStranger.StatusCode);
         Assert.Equal(HttpStatusCode.OK, byAdmin.StatusCode);
     }
+
+    [Fact]
+    public async Task Moderators_can_replace_another_users_image_but_strangers_cannot()
+    {
+        var (owner, _) = await ApiHelpers.NewUserAsync(factory, "Owner");
+        var (stranger, _) = await ApiHelpers.NewUserAsync(factory, "Stranger");
+        var admin = await ApiHelpers.LoginClientAsync(factory, ApiHelpers.AdminEmail, ApiHelpers.AdminPassword);
+        var post = await (await owner.PostAsync("/api/posts", ApiHelpers.ImageForm())).Content.ReadFromJsonAsync<PostResponse>();
+        var oldImagePath = Path.Combine(factory.UploadsFolder, Path.GetFileName(post!.ImageUrl!));
+
+        var byStranger = await stranger.PutAsync($"/api/posts/{post.Id}", ApiHelpers.ImageForm());
+        var byAdmin = await admin.PutAsync($"/api/posts/{post.Id}", ApiHelpers.ImageForm("new.png"));
+        var updated = await byAdmin.Content.ReadFromJsonAsync<PostResponse>();
+        var ownersCalendar = await CalendarAsync(owner, post.CreatedAt);
+
+        Assert.Equal(HttpStatusCode.Forbidden, byStranger.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, byAdmin.StatusCode);
+        Assert.NotEqual(post.ImageUrl, updated!.ImageUrl);
+        Assert.False(File.Exists(oldImagePath), "the replaced image should be deleted");
+        Assert.True(File.Exists(Path.Combine(factory.UploadsFolder, Path.GetFileName(updated.ImageUrl!))));
+        Assert.Equal(updated.ImageUrl, ownersCalendar.Days.Single(d => d.Day == post.CreatedAt.Day).ImageUrl);
+    }
+
+    [Fact]
+    public async Task Moderation_update_rejects_an_unknown_post_or_an_invalid_file()
+    {
+        var admin = await ApiHelpers.LoginClientAsync(factory, ApiHelpers.AdminEmail, ApiHelpers.AdminPassword);
+
+        var missing = await admin.PutAsync("/api/posts/999999", ApiHelpers.ImageForm());
+        var invalidType = await admin.PutAsync("/api/posts/999999", ApiHelpers.ImageForm("script.html"));
+
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidType.StatusCode);
+    }
 }

@@ -168,3 +168,62 @@ test('uploads a photo as today’s post and sees it in the calendar and the moda
   await expect(dialog.locator('img')).toBeVisible()
   await snap(page, '12-photo-in-modal')
 })
+
+test('reporting, blocking, unblocking and a private guestbook all work across two real accounts', async ({ browser }) => {
+  const ownerContext = await browser.newContext()
+  const strangerContext = await browser.newContext()
+  const ownerPage = await ownerContext.newPage()
+  const strangerPage = await strangerContext.newPage()
+  const owner = { ...newUser(), firstName: 'Olive' }
+  const stranger = { ...newUser(), firstName: 'Sam' }
+
+  await register(ownerPage, owner)
+  await register(strangerPage, stranger)
+
+  const message = `Hello from the owner ${Date.now()}`
+  await ownerPage.getByLabel('New entry').fill(message)
+  await ownerPage.getByRole('button', { name: 'Post entry' }).click()
+  await expect(ownerPage.locator('.entry').filter({ hasText: message })).toBeVisible()
+
+  // The stranger sees it too - the guestbook is public by default - and reports it.
+  await strangerPage.reload()
+  const entry = strangerPage.locator('.entry').filter({ hasText: message })
+  await expect(entry).toBeVisible()
+  await entry.getByRole('button', { name: 'More options' }).click()
+  await strangerPage.getByRole('menuitem', { name: 'Report' }).click()
+  await strangerPage.getByRole('button', { name: 'Send report' }).click()
+  await expect(strangerPage.getByText('Thanks, we received your report.')).toBeVisible()
+
+  // Blocking removes it from the stranger's own view right away.
+  await entry.getByRole('button', { name: 'More options' }).click()
+  await strangerPage.getByRole('menuitem', { name: 'Block' }).click()
+  await expect(strangerPage.getByText(`${owner.firstName} T. is blocked.`)).toBeVisible()
+  await expect(entry).toHaveCount(0)
+  await strangerPage.evaluate(() => window.scrollTo(0, 0))
+  await snap(strangerPage, '13-blocked-entry-gone')
+
+  // Unblocking from the privacy dialog is reversible.
+  await strangerPage.getByRole('button', { name: 'Privacy and safety settings' }).click()
+  await strangerPage.evaluate(() => window.scrollTo(0, 0))
+  await snap(strangerPage, '14-privacy-dialog')
+  await strangerPage.getByRole('button', { name: 'Unblock' }).click()
+  await strangerPage.getByRole('button', { name: 'Close' }).click()
+  await strangerPage.reload()
+  await expect(strangerPage.locator('.entry').filter({ hasText: message })).toBeVisible()
+
+  // The owner makes their guestbook private - a new entry then only shows up for themselves.
+  await ownerPage.getByRole('button', { name: 'Privacy and safety settings' }).click()
+  await ownerPage.getByRole('switch', { name: 'Guestbook visible to everyone' }).click()
+  await ownerPage.getByRole('button', { name: 'Close' }).click()
+
+  const privateMessage = `Private note ${Date.now()}`
+  await ownerPage.getByLabel('New entry').fill(privateMessage)
+  await ownerPage.getByRole('button', { name: 'Post entry' }).click()
+  await expect(ownerPage.locator('.entry').filter({ hasText: privateMessage })).toBeVisible()
+
+  await strangerPage.reload()
+  await expect(strangerPage.locator('.entry').filter({ hasText: privateMessage })).toHaveCount(0)
+
+  await ownerContext.close()
+  await strangerContext.close()
+})

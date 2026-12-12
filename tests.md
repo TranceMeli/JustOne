@@ -1,13 +1,13 @@
 # Tests
 
-JustOne has automated tests for both halves of the app: **65 backend tests** (xUnit) and **76 frontend tests** (Vitest), plus 5 end-to-end tests. The backend and frontend suites run without a browser, without a real database and without network access – a full run of both takes about 10 seconds.
+JustOne has automated tests for both halves of the app: **67 backend tests** (xUnit) and **81 frontend tests** (Vitest), plus 6 end-to-end tests. The backend and frontend suites run without a browser, without a real database and without network access – a full run of both takes about 10 seconds.
 
 | | Backend | Frontend |
 | --- | --- | --- |
 | Framework | xUnit, `Microsoft.AspNetCore.Mvc.Testing` | Vitest, Vue Test Utils, jsdom |
 | Location | [`tests/JustOne.Tests`](tests/JustOne.Tests) | [`vue-frontend/tests`](vue-frontend/tests) |
 | Kind | Integration tests through the real HTTP pipeline + unit tests | Component and logic tests with a mocked API |
-| Tests | 65 ✓ | 76 ✓ |
+| Tests | 67 ✓ | 81 ✓ |
 
 ## Running the tests
 
@@ -38,7 +38,7 @@ npx playwright install chromium   # once
 npm run test:e2e
 ```
 
-Playwright starts the real backend in demo mode with its own throwaway database (`asp-backend/e2e.db`, deleted before every run) and the Vite dev server on port 5175, then drives Chromium. Port 5250 must be free – stop a running backend first. [`e2e/app.spec.js`](vue-frontend/e2e/app.spec.js) covers 5 scenarios: wrong password, demo login, the full journey (register → text post → open it from the calendar → comment → guestbook entry → log out → log back in, post still there), deleting today's post after confirming, and uploading a photo as today's post.
+Playwright starts the real backend in demo mode with its own throwaway database (`asp-backend/e2e.db`, deleted before every run) and the Vite dev server on port 5175, then drives Chromium. Port 5250 must be free – stop a running backend first. [`e2e/app.spec.js`](vue-frontend/e2e/app.spec.js) covers 6 scenarios: wrong password, demo login, the full journey (register → text post → open it from the calendar → comment → guestbook entry → log out → log back in, post still there), deleting today's post after confirming, uploading a photo as today's post, and a two-account scenario (two separate browser contexts) that reports, blocks and unblocks a guestbook author and checks that a private guestbook stays hidden from the other account.
 
 To refresh the step screenshots in [`docs/tests/e2e`](docs/tests/e2e), run the same tests with `E2E_SCREENSHOTS=1` (a normal run doesn't write any images):
 
@@ -80,7 +80,7 @@ $env:E2E_SCREENSHOTS=1; npm run test:e2e; Remove-Item Env:E2E_SCREENSHOTS   # Po
 | Update / delete | `404` without a post today; after deleting, a new post is possible |
 | Time zones | "Today" comes from the `X-Timezone` header (UTC+14 vs. UTC−12 are different days); unknown zones fall back to UTC |
 | Calendar | Invalid months → `400`, one entry per day (29 days in February 2028), only your own posts |
-| Moderation | Strangers get `403`, admins may delete any post |
+| Moderation | Strangers get `403`, admins may delete any post, and admins may replace another user's image (the old file is deleted; unknown post → `404`, `.html` file → `400`, stranger → `403`) |
 
 **Comments and guestbook** – [`CommunityTests.cs`](tests/JustOne.Tests/CommunityTests.cs)
 
@@ -147,6 +147,7 @@ $env:E2E_SCREENSHOTS=1; npm run test:e2e; Remove-Item Env:E2E_SCREENSHOTS   # Po
 | `ImageModal` | Date as title, image or text (with line breaks), arrow keys navigate, Escape closes, "previous" disabled on the first post |
 | `Comments` | Names and "You" badge, empty state, **Enter** sends, **Shift+Enter** doesn't, text is kept when sending fails, emoji picker |
 | `Guestbook` | Public hint, everyone's entries, own entry marked, new entry on top, empty state |
+| `Register` | Visible labels, registers with the entered data, lists Identity's rejection reasons and marks the password field invalid, explains an unreachable server, switch to login |
 | `Login` | Visible labels, login with the entered data, demo button logs in as Anna, wrong password explained, switch to registration |
 | `EntryMenu` | Opens on click, emits the chosen action and closes, closes on an outside click |
 | `ReportDialog` | Defaults to the first reason, submits the chosen one, cancel sends nothing |
@@ -156,17 +157,17 @@ $env:E2E_SCREENSHOTS=1; npm run test:e2e; Remove-Item Env:E2E_SCREENSHOTS   # Po
 
 ## Results
 
-### Backend – 65 passed
+### Backend – 67 passed
 
-![Backend test run: 65 passed](docs/tests/backend-tests.png)
+![Backend test run: 67 passed](docs/tests/backend-tests.png)
 
-### Frontend – 76 passed
+### Frontend – 81 passed
 
-![Frontend test run: 76 passed](docs/tests/frontend-tests.png)
+![Frontend test run: 81 passed](docs/tests/frontend-tests.png)
 
-### End-to-end – 5 passed
+### End-to-end – 6 passed
 
-![End-to-end test run with Playwright: 5 passed](docs/tests/e2e-tests.png)
+![End-to-end test run with Playwright: 6 passed](docs/tests/e2e-tests.png)
 
 #### What the browser saw
 
@@ -188,10 +189,13 @@ Taken by the end-to-end tests themselves, right after the assertions of each ste
 | --- | --- | --- |
 | ![A selected photo previewed in the today card, before posting](docs/tests/e2e/10-photo-preview.png) | ![Calendar tile and today card both show the posted photo](docs/tests/e2e/11-photo-posted.png) | ![The same photo opened full-size from the calendar](docs/tests/e2e/12-photo-in-modal.png) |
 
+| 13 · Blocked | 14 · Privacy & safety |
+| --- | --- |
+| ![After blocking, the author's guestbook entry is gone from the second account's view](docs/tests/e2e/13-blocked-entry-gone.png) | ![Privacy and safety dialog with both switches and the blocked account listed](docs/tests/e2e/14-privacy-dialog.png) |
+
 ## Not covered yet
 
-- Report/block/mute and the privacy settings in the end-to-end tests (covered by xUnit and Vitest instead).
+- Mute and the "Allow comments" switch in the end-to-end tests: another account can't reach someone else's posts through the UI, so a refused comment is only checked by xUnit and Vitest. Reporting, blocking, unblocking and the private guestbook are covered end to end through the guestbook.
 - A moderation queue for reports – they are stored and can be queried directly, but nothing in the app lists them yet.
-- The `Register` component and the moderation endpoint that **replaces** another user's image (`PUT /api/posts/{id}`).
 - Automated accessibility checks (e.g. axe) – contrast and labels are covered by the design tokens and the component tests above, but not scanned.
 - Code coverage reports (`dotnet test --collect:"XPlat Code Coverage"` and `@vitest/coverage-v8` would add them).

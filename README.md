@@ -196,7 +196,7 @@ JustOne/
 
 ## Tests
 
-**146 automated tests** – 65 for the backend (xUnit, the real API against an in-memory database) and 76 for the frontend (Vitest + Vue Test Utils) – plus 5 end-to-end tests with Playwright. What they cover and the latest results are in [**tests.md**](tests.md).
+**154 automated tests** – 67 for the backend (xUnit, the real API against an in-memory database) and 81 for the frontend (Vitest + Vue Test Utils) – plus 6 end-to-end tests with Playwright. What they cover and the latest results are in [**tests.md**](tests.md).
 
 ```bash
 cd tests/JustOne.Tests && dotnet test     # backend
