@@ -1,6 +1,6 @@
 # Tests
 
-JustOne has automated tests for both halves of the app: **65 backend tests** (xUnit) and **76 frontend tests** (Vitest), plus 4 end-to-end tests. The backend and frontend suites run without a browser, without a real database and without network access – a full run of both takes about 10 seconds.
+JustOne has automated tests for both halves of the app: **65 backend tests** (xUnit) and **76 frontend tests** (Vitest), plus 5 end-to-end tests. The backend and frontend suites run without a browser, without a real database and without network access – a full run of both takes about 10 seconds.
 
 | | Backend | Frontend |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ npx playwright install chromium   # once
 npm run test:e2e
 ```
 
-Playwright starts the real backend in demo mode with its own throwaway database (`asp-backend/e2e.db`, deleted before every run) and the Vite dev server on port 5175, then drives Chromium. Port 5250 must be free – stop a running backend first. [`e2e/app.spec.js`](vue-frontend/e2e/app.spec.js) covers 4 scenarios: wrong password, demo login, the full journey (register → text post → open it from the calendar → comment → guestbook entry → log out → log back in, post still there) and deleting today's post after confirming.
+Playwright starts the real backend in demo mode with its own throwaway database (`asp-backend/e2e.db`, deleted before every run) and the Vite dev server on port 5175, then drives Chromium. Port 5250 must be free – stop a running backend first. [`e2e/app.spec.js`](vue-frontend/e2e/app.spec.js) covers 5 scenarios: wrong password, demo login, the full journey (register → text post → open it from the calendar → comment → guestbook entry → log out → log back in, post still there), deleting today's post after confirming, and uploading a photo as today's post.
 
 To refresh the step screenshots in [`docs/tests/e2e`](docs/tests/e2e), run the same tests with `E2E_SCREENSHOTS=1` (a normal run doesn't write any images):
 
@@ -164,9 +164,9 @@ $env:E2E_SCREENSHOTS=1; npm run test:e2e; Remove-Item Env:E2E_SCREENSHOTS   # Po
 
 ![Frontend test run: 76 passed](docs/tests/frontend-tests.png)
 
-### End-to-end – 4 passed
+### End-to-end – 5 passed
 
-![End-to-end test run with Playwright: 4 passed](docs/tests/e2e-tests.png)
+![End-to-end test run with Playwright: 5 passed](docs/tests/e2e-tests.png)
 
 #### What the browser saw
 
@@ -184,9 +184,12 @@ Taken by the end-to-end tests themselves, right after the assertions of each ste
 | --- | --- | --- |
 | ![After logging out the login form is shown, not the register form](docs/tests/e2e/07-logged-out.png) | ![Dialog "Delete today's post?" with Cancel and Delete post](docs/tests/e2e/08-confirm-delete.png) | ![Today is free again with "Add post", toast confirms the deletion](docs/tests/e2e/09-deleted.png) |
 
+| 10 · Photo preview | 11 · Photo posted | 12 · Photo in the modal |
+| --- | --- | --- |
+| ![A selected photo previewed in the today card, before posting](docs/tests/e2e/10-photo-preview.png) | ![Calendar tile and today card both show the posted photo](docs/tests/e2e/11-photo-posted.png) | ![The same photo opened full-size from the calendar](docs/tests/e2e/12-photo-in-modal.png) |
+
 ## Not covered yet
 
-- Image uploads in the end-to-end tests (they only use text posts).
 - Report/block/mute and the privacy settings in the end-to-end tests (covered by xUnit and Vitest instead).
 - A moderation queue for reports – they are stored and can be queried directly, but nothing in the app lists them yet.
 - The `Register` component and the moderation endpoint that **replaces** another user's image (`PUT /api/posts/{id}`).

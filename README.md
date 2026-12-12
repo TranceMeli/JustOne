@@ -181,7 +181,7 @@ JustOne/
 │   ├── SeedData/              # Generated demo photos and GIFs (demo mode)
 │   └── Auth/                  # JWT settings, TokenService
 ├── docs/                      # Screenshots for this README, test runs, design mockups
-├── tests/JustOne.Tests/       # Backend tests (xUnit, see test.md)
+├── tests/JustOne.Tests/       # Backend tests (xUnit, see tests.md)
 └── vue-frontend/              # Vue 3 frontend
     ├── src/
     │   ├── components/        # AppHeader, AppFooter, PostCalendar, TodayCard, ImageModal,
@@ -191,12 +191,12 @@ JustOne/
     │   ├── composables/       # usePostCalendar, useTheme, useToast
     │   ├── stores/            # auth (Pinia)
     │   └── api/               # Axios client with auth interceptor
-    └── tests/                 # Frontend tests (Vitest, see test.md)
+    └── tests/                 # Frontend tests (Vitest, see tests.md)
 ```
 
 ## Tests
 
-**145 automated tests** – 65 for the backend (xUnit, the real API against an in-memory database) and 76 for the frontend (Vitest + Vue Test Utils) – plus 4 end-to-end tests with Playwright. What they cover and the latest results are in [**test.md**](test.md).
+**146 automated tests** – 65 for the backend (xUnit, the real API against an in-memory database) and 76 for the frontend (Vitest + Vue Test Utils) – plus 5 end-to-end tests with Playwright. What they cover and the latest results are in [**tests.md**](tests.md).
 
 ```bash
 cd tests/JustOne.Tests && dotnet test     # backend

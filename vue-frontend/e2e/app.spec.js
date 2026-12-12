@@ -146,3 +146,25 @@ test('today’s post can be deleted after confirming', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^Today, .* – add a post$/ })).toBeVisible()
   await snap(page, '09-deleted', { toasts: true })
 })
+
+test('uploads a photo as today’s post and sees it in the calendar and the modal', async ({ page }) => {
+  await register(page, newUser())
+
+  const todayCard = page.locator('.today-card')
+  const photo = fileURLToPath(new URL('./fixtures/autumn.jpg', import.meta.url))
+  await todayCard.locator('input[type="file"]').setInputFiles(photo)
+
+  await expect(todayCard.locator('img.photo')).toBeVisible()
+  await snap(page, '10-photo-preview')
+  await todayCard.getByRole('button', { name: 'Post', exact: true }).click()
+
+  await expect(page.getByText('Posted for today. See you tomorrow!')).toBeVisible()
+  await expect(todayCard.locator('img.photo')).toBeVisible()
+  await snap(page, '11-photo-posted', { toasts: true })
+
+  await page.getByRole('button', { name: /^Your photo for today/ }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  await expect(dialog.locator('img')).toBeVisible()
+  await snap(page, '12-photo-in-modal')
+})
