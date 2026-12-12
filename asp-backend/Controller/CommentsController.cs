@@ -57,11 +57,22 @@ public class CommentsController(AppDbContext db) : ControllerBase
             return NotFound("Post not found.");
         }
 
-        // The post's owner blocked this commenter: blocking also withdraws the right to
-        // comment on that person's posts, not just hides their existing ones.
-        if (post.UserId != UserId && await db.UserBlocks.AnyAsync(b => b.BlockerId == post.UserId && b.BlockedId == UserId))
+        if (post.UserId != UserId)
         {
-            return Forbid();
+            // The post's owner blocked this commenter: blocking also withdraws the right to
+            // comment on that person's posts, not just hides their existing ones.
+            if (await db.UserBlocks.AnyAsync(b => b.BlockerId == post.UserId && b.BlockedId == UserId))
+            {
+                return StatusCode(403, new { reason = "blocked" });
+            }
+
+            // The post's owner turned comments off entirely (SettingsController) - nobody but
+            // them can comment, regardless of blocks.
+            var ownerAllowsComments = await db.Users.Where(u => u.Id == post.UserId).Select(u => u.AllowComments).FirstAsync();
+            if (!ownerAllowsComments)
+            {
+                return StatusCode(403, new { reason = "commentsDisabled" });
+            }
         }
 
         var author = await db.Users.FindAsync(UserId);

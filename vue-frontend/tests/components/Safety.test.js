@@ -6,8 +6,9 @@ import ReportDialog from '../../src/components/ReportDialog.vue'
 import ManageSafetyDialog from '../../src/components/ManageSafetyDialog.vue'
 import Comments from '../../src/components/Comments.vue'
 import Guestbook from '../../src/components/Guestbook.vue'
+import { useToast } from '../../src/composables/useToast'
 
-vi.mock('../../src/api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() } }))
+vi.mock('../../src/api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
 
 describe('EntryMenu', () => {
   it('opens on click and emits the chosen action', async () => {
@@ -140,6 +141,19 @@ describe('Comments – safety menu', () => {
 
     expect(wrapper.find('[role="alert"]').text()).toContain('blocked you')
   })
+
+  it('explains when the post owner has turned comments off', async () => {
+    apiClient.get.mockResolvedValue({ data: [] })
+    apiClient.post.mockRejectedValue({ response: { status: 403, data: { reason: 'commentsDisabled' } } })
+    const wrapper = mount(Comments, { props: { postId: 1 }, global: { stubs: { teleport: true } } })
+    await flushPromises()
+
+    await wrapper.find('textarea').setValue('let me comment')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.find('[role="alert"]').text()).toContain('turned off comments')
+  })
 })
 
 const foreignEntry = { id: 5, message: 'hi all', createdAt: '2026-12-12T08:00:00Z', authorId: 'u3', authorName: 'Ricky99', isOwn: false }
@@ -178,15 +192,22 @@ describe('Guestbook – safety menu', () => {
 })
 
 describe('ManageSafetyDialog', () => {
+  function mockLists({ blocked = [], muted = [], settings = { allowComments: true, guestbookVisible: true } } = {}) {
+    apiClient.get.mockImplementation((url) => {
+      if (url === '/blocks') return Promise.resolve({ data: blocked })
+      if (url === '/mutes') return Promise.resolve({ data: muted })
+      return Promise.resolve({ data: settings })
+    })
+  }
+
   beforeEach(() => {
     apiClient.get.mockReset()
+    apiClient.put.mockReset()
     apiClient.delete.mockReset()
   })
 
   it('loads and lists blocked and muted accounts when opened', async () => {
-    apiClient.get.mockImplementation((url) =>
-      Promise.resolve({ data: url === '/blocks' ? [{ userId: 'u2', displayName: 'Tom K.' }] : [{ userId: 'u3', displayName: 'Ricky99' }] })
-    )
+    mockLists({ blocked: [{ userId: 'u2', displayName: 'Tom K.' }], muted: [{ userId: 'u3', displayName: 'Ricky99' }] })
     // Starts closed, like in AppHeader - opening is the change that triggers the load.
     const wrapper = mount(ManageSafetyDialog, { props: { open: false }, global: { stubs: { teleport: true } } })
     await wrapper.setProps({ open: true })
@@ -197,9 +218,7 @@ describe('ManageSafetyDialog', () => {
   })
 
   it('unblocks an account', async () => {
-    apiClient.get.mockImplementation((url) =>
-      Promise.resolve({ data: url === '/blocks' ? [{ userId: 'u2', displayName: 'Tom K.' }] : [] })
-    )
+    mockLists({ blocked: [{ userId: 'u2', displayName: 'Tom K.' }] })
     apiClient.delete.mockResolvedValue({})
     const wrapper = mount(ManageSafetyDialog, { props: { open: false }, global: { stubs: { teleport: true } } })
     await wrapper.setProps({ open: true })
@@ -213,12 +232,52 @@ describe('ManageSafetyDialog', () => {
   })
 
   it('shows empty states with nothing blocked or muted', async () => {
-    apiClient.get.mockResolvedValue({ data: [] })
+    mockLists()
     const wrapper = mount(ManageSafetyDialog, { props: { open: false }, global: { stubs: { teleport: true } } })
     await wrapper.setProps({ open: true })
     await flushPromises()
 
     expect(wrapper.text()).toContain('Nobody is blocked.')
     expect(wrapper.text()).toContain('Nobody is muted.')
+  })
+
+  it('loads the privacy settings and reflects them on the switches', async () => {
+    mockLists({ settings: { allowComments: false, guestbookVisible: true } })
+    const wrapper = mount(ManageSafetyDialog, { props: { open: false }, global: { stubs: { teleport: true } } })
+    await wrapper.setProps({ open: true })
+    await flushPromises()
+
+    const switches = wrapper.findAll('.switch')
+    expect(switches[0].attributes('aria-checked')).toBe('false')
+    expect(switches[1].attributes('aria-checked')).toBe('true')
+  })
+
+  it('toggling a setting saves both settings and flips the switch', async () => {
+    mockLists()
+    apiClient.put.mockResolvedValue({})
+    const wrapper = mount(ManageSafetyDialog, { props: { open: false }, global: { stubs: { teleport: true } } })
+    await wrapper.setProps({ open: true })
+    await flushPromises()
+
+    await wrapper.findAll('.switch')[0].trigger('click')
+    await flushPromises()
+
+    expect(apiClient.put).toHaveBeenCalledWith('/settings/privacy', { allowComments: false, guestbookVisible: true })
+    expect(wrapper.findAll('.switch')[0].attributes('aria-checked')).toBe('false')
+  })
+
+  it('reverts the switch when saving a setting fails', async () => {
+    mockLists()
+    apiClient.put.mockRejectedValue(new Error('network error'))
+    const wrapper = mount(ManageSafetyDialog, { props: { open: false }, global: { stubs: { teleport: true } } })
+    await wrapper.setProps({ open: true })
+    await flushPromises()
+
+    const { toasts } = useToast()
+    await wrapper.findAll('.switch')[1].trigger('click')
+    await flushPromises()
+
+    expect(wrapper.findAll('.switch')[1].attributes('aria-checked')).toBe('true')
+    expect(toasts.value.some((t) => t.message.includes('Could not save this setting'))).toBe(true)
   })
 })

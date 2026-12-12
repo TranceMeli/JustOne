@@ -1,13 +1,13 @@
 # Tests
 
-JustOne has automated tests for both halves of the app: **60 backend tests** (xUnit) and **72 frontend tests** (Vitest), plus 4 end-to-end tests. The backend and frontend suites run without a browser, without a real database and without network access – a full run of both takes about 10 seconds.
+JustOne has automated tests for both halves of the app: **65 backend tests** (xUnit) and **76 frontend tests** (Vitest), plus 4 end-to-end tests. The backend and frontend suites run without a browser, without a real database and without network access – a full run of both takes about 10 seconds.
 
 | | Backend | Frontend |
 | --- | --- | --- |
 | Framework | xUnit, `Microsoft.AspNetCore.Mvc.Testing` | Vitest, Vue Test Utils, jsdom |
 | Location | [`tests/JustOne.Tests`](tests/JustOne.Tests) | [`vue-frontend/tests`](vue-frontend/tests) |
 | Kind | Integration tests through the real HTTP pipeline + unit tests | Component and logic tests with a mocked API |
-| Tests | 60 ✓ | 72 ✓ |
+| Tests | 65 ✓ | 76 ✓ |
 
 ## Running the tests
 
@@ -93,6 +93,16 @@ $env:E2E_SCREENSHOTS=1; npm run test:e2e; Remove-Item Env:E2E_SCREENSHOTS   # Po
 | Missing post | Comments on a non-existent post → `404` |
 | Public guestbook | Entries of one user are visible to everybody |
 
+**Privacy settings: allow comments, guestbook visibility** – [`SettingsTests.cs`](tests/JustOne.Tests/SettingsTests.cs)
+
+| Test | Checks |
+| --- | --- |
+| Defaults | New accounts default to open (comments allowed, guestbook visible) |
+| Updating | Settings are saved and returned on the next request |
+| Comments off | Everyone but the owner is forbidden (`403`); the owner can still comment on their own post |
+| Private guestbook | A private author's entries show up only in their own view, not for anyone else |
+| Auth | The settings endpoint requires a token |
+
 **Safety: report, block, mute** – [`SafetyTests.cs`](tests/JustOne.Tests/SafetyTests.cs)
 
 | Test | Checks |
@@ -141,17 +151,18 @@ $env:E2E_SCREENSHOTS=1; npm run test:e2e; Remove-Item Env:E2E_SCREENSHOTS   # Po
 | `EntryMenu` | Opens on click, emits the chosen action and closes, closes on an outside click |
 | `ReportDialog` | Defaults to the first reason, submits the chosen one, cancel sends nothing |
 | `ManageSafetyDialog` | Loads blocked/muted accounts when opened, unblock/unmute updates the list, empty states |
-| `Comments` / `Guestbook` safety menu | Menu only on others' items; block/mute removes every item by that author right away; report sends the right target type and ID; a `403` while commenting explains the block |
+| `Comments` / `Guestbook` safety menu | Menu only on others' items; block/mute removes every item by that author right away; report sends the right target type and ID; a `403` while commenting explains whether it's a block or the owner turned comments off |
+| `ManageSafetyDialog` privacy switches | Loads and reflects the current settings, toggling saves both at once, reverts and shows a toast on failure |
 
 ## Results
 
-### Backend – 60 passed
+### Backend – 65 passed
 
-![Backend test run: 60 passed](docs/tests/backend-tests.png)
+![Backend test run: 65 passed](docs/tests/backend-tests.png)
 
-### Frontend – 72 passed
+### Frontend – 76 passed
 
-![Frontend test run: 72 passed](docs/tests/frontend-tests.png)
+![Frontend test run: 76 passed](docs/tests/frontend-tests.png)
 
 ### End-to-end – 4 passed
 
@@ -176,7 +187,7 @@ Taken by the end-to-end tests themselves, right after the assertions of each ste
 ## Not covered yet
 
 - Image uploads in the end-to-end tests (they only use text posts).
-- Report/block/mute in the end-to-end tests (covered by xUnit and Vitest instead).
+- Report/block/mute and the privacy settings in the end-to-end tests (covered by xUnit and Vitest instead).
 - A moderation queue for reports – they are stored and can be queried directly, but nothing in the app lists them yet.
 - The `Register` component and the moderation endpoint that **replaces** another user's image (`PUT /api/posts/{id}`).
 - Automated accessibility checks (e.g. axe) – contrast and labels are covered by the design tokens and the component tests above, but not scanned.

@@ -39,6 +39,12 @@ namespace JustOne.Data
             // One block/mute per pair - the controller upserts instead of erroring on a repeat.
             builder.Entity<UserBlock>().HasIndex(b => new { b.BlockerId, b.BlockedId }).IsUnique();
             builder.Entity<UserMute>().HasIndex(m => new { m.MuterId, m.MutedId }).IsUnique();
+
+            // Default to the pre-existing behaviour for every row, old and new - EF's column
+            // default would otherwise be false, silently disabling comments and hiding the
+            // guestbook for every account that existed before this feature shipped.
+            builder.Entity<ApplicationUser>().Property(u => u.AllowComments).HasDefaultValue(true);
+            builder.Entity<ApplicationUser>().Property(u => u.GuestbookVisible).HasDefaultValue(true);
         }
 
         protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)

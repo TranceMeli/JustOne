@@ -40,8 +40,8 @@ const themeInfo = computed(() => ({
           <button
             type="button"
             class="btn btn-ghost btn-icon"
-            aria-label="Blocked and muted accounts"
-            title="Blocked and muted accounts"
+            aria-label="Privacy and safety settings"
+            title="Privacy and safety settings"
             @click="showSafety = true"
           >
             <AppIcon name="shield" />

@@ -19,7 +19,8 @@ public class GuestbookController(AppDbContext db) : ControllerBase
     private string UserId => User.FindFirstValue(JwtRegisteredClaimNames.Sub)!;
 
     // Public guestbook: every logged-in user sees the newest entries of everyone - except
-    // authors this viewer has blocked or muted (SafetyController), who are filtered out here.
+    // authors this viewer has blocked or muted (SafetyController), or who made their own
+    // entries private (SettingsController) - unless the viewer is that author themselves.
     [HttpGet]
     public async Task<IActionResult> GetEntries()
     {
@@ -27,10 +28,11 @@ public class GuestbookController(AppDbContext db) : ControllerBase
 
         var rows = await db.GuestbookEntries
             .Where(e => !hidden.Contains(e.UserId))
-            .OrderByDescending(e => e.CreatedAt)
-            .Take(MaxEntries)
             .Join(db.Users, e => e.UserId, u => u.Id,
-                (e, u) => new { e.Id, e.Message, e.CreatedAt, e.UserId, u.FirstName, u.LastName, u.Email })
+                (e, u) => new { e.Id, e.Message, e.CreatedAt, e.UserId, u.FirstName, u.LastName, u.Email, u.GuestbookVisible })
+            .Where(r => r.GuestbookVisible || r.UserId == UserId)
+            .OrderByDescending(r => r.CreatedAt)
+            .Take(MaxEntries)
             .ToListAsync();
 
         var entries = rows.Select(r => new GuestbookEntryResponse(

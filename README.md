@@ -65,6 +65,7 @@ Every user sees their month as a grid of boxes, one per day. A day's post is eit
 - **Comment box**: auto-growing text field, emoji picker, Enter to send, character counter
 - **Feedback for every state**: skeletons while loading, errors with a "Try again" action, confirmation before deleting, toasts after posting
 - **Report, block and mute**: report a comment or guestbook entry with a reason, block someone (they can no longer comment on your posts, you stop seeing their content) or mute them (silent, one-sided) – manage both lists from a header button
+- **Privacy settings**: turn off comments on your posts entirely, or make your guestbook entries visible only to yourself
 - **Dark mode**: follows the system, switchable (system / light / dark) in the header
 - **Accessible**: WCAG AA contrast for all text, keyboard-operable calendar and dialogs, visible focus, labelled form fields, `prefers-reduced-motion` respected
 - **Responsive design**: two columns on desktop, one column on phones with today's task first
@@ -172,7 +173,7 @@ To add an icon, add it to the map in `AppIcon.vue` and download a new subset (na
 ```
 JustOne/
 ├── asp-backend/               # ASP.NET Core backend
-│   ├── Controller/            # Auth, Posts, Comments, Guestbook, Safety
+│   ├── Controller/            # Auth, Posts, Comments, Guestbook, Safety, Settings
 │   ├── Entities/              # Post, Comment, RefreshToken, GuestbookEntry, Report, UserBlock, UserMute, ...
 │   ├── Models/                # Request/response DTOs
 │   ├── Data/                  # AppDbContext, DbSeeder, DemoDataSeeder
@@ -195,7 +196,7 @@ JustOne/
 
 ## Tests
 
-**136 automated tests** – 60 for the backend (xUnit, the real API against an in-memory database) and 72 for the frontend (Vitest + Vue Test Utils) – plus 4 end-to-end tests with Playwright. What they cover and the latest results are in [**test.md**](test.md).
+**145 automated tests** – 65 for the backend (xUnit, the real API against an in-memory database) and 76 for the frontend (Vitest + Vue Test Utils) – plus 4 end-to-end tests with Playwright. What they cover and the latest results are in [**test.md**](test.md).
 
 ```bash
 cd tests/JustOne.Tests && dotnet test     # backend

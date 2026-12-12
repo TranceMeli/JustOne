@@ -113,10 +113,14 @@ async function submitComment() {
     nextTick(autoGrow)
     scrollToBottom()
   } catch (err) {
-    errorMessage.value =
-      err.response?.status === 403
-        ? 'This person has blocked you, so you can no longer comment here.'
-        : 'Your comment could not be sent. Your text is still here – please try again.'
+    if (err.response?.status === 403) {
+      errorMessage.value =
+        err.response.data?.reason === 'commentsDisabled'
+          ? 'This person has turned off comments, so you can no longer comment here.'
+          : 'This person has blocked you, so you can no longer comment here.'
+    } else {
+      errorMessage.value = 'Your comment could not be sent. Your text is still here – please try again.'
+    }
   } finally {
     isSubmitting.value = false
   }
