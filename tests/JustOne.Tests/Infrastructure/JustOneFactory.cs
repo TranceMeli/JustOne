@@ -54,7 +54,7 @@ public class JustOneFactory : WebApplicationFactory<Program>
         }
     }
 
-    private static string ApiProjectFolder()
+    protected static string ApiProjectFolder()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "asp-backend", "JustOne.csproj")))

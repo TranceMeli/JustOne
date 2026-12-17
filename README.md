@@ -64,7 +64,7 @@ Every user sees their month as a grid of boxes, one per day. A day's post is eit
 - **Public guestbook**: everyone sees all entries; authors are shown as "First name + initial", never by email (comments too)
 - **Comment box**: auto-growing text field, emoji picker, Enter to send, character counter
 - **Feedback for every state**: skeletons while loading, errors with a "Try again" action, confirmation before deleting, toasts after posting
-- **Report, block and mute**: report a comment or guestbook entry with a reason, block someone (they can no longer comment on your posts, you stop seeing their content) or mute them (silent, one-sided) – manage both lists from a header button
+- **Report, block and mute**: report a comment or guestbook entry with a reason, block someone (they can no longer comment on your posts, you stop seeing their content) or mute them (silent, one-sided) – manage both lists from the "Privacy & safety" button in the header
 - **Privacy settings**: turn off comments on your posts entirely, or make your guestbook entries visible only to yourself
 - **Dark mode**: follows the system, switchable (system / light / dark) in the header
 - **Accessible**: WCAG AA contrast for all text, keyboard-operable calendar and dialogs, visible focus, labelled form fields, `prefers-reduced-motion` respected
@@ -101,7 +101,7 @@ npm install
 npm run dev
 ```
 
-The app runs at `http://localhost:5173`. Log in with the demo account below, or create your own account.
+The app runs at `http://localhost:5173` (Vite picks the next free port, e.g. 5174, if that one is taken – the backend accepts any localhost port in development). Log in with the demo account below, or create your own account.
 
 ## Usage
 
@@ -183,6 +183,7 @@ JustOne/
 ├── docs/                      # Screenshots for this README, test runs, design mockups
 ├── tests/JustOne.Tests/       # Backend tests (xUnit, see tests.md)
 └── vue-frontend/              # Vue 3 frontend
+    ├── e2e/                   # End-to-end tests (Playwright) and their fixtures
     ├── src/
     │   ├── components/        # AppHeader, AppFooter, PostCalendar, TodayCard, ImageModal,
     │   │                      # Comments, Guestbook, Login, Register, ConfirmDialog, ToastHost,
@@ -191,17 +192,18 @@ JustOne/
     │   ├── composables/       # usePostCalendar, useTheme, useToast
     │   ├── stores/            # auth (Pinia)
     │   └── api/               # Axios client with auth interceptor
-    └── tests/                 # Frontend tests (Vitest, see tests.md)
+    └── tests/                 # Component and logic tests (Vitest, see tests.md)
 ```
 
 ## Tests
 
-**154 automated tests** – 67 for the backend (xUnit, the real API against an in-memory database) and 81 for the frontend (Vitest + Vue Test Utils) – plus 6 end-to-end tests with Playwright. What they cover and the latest results are in [**tests.md**](tests.md).
+**191 automated tests** – 80 for the backend (xUnit, the real API against an in-memory database) and 99 for the frontend (Vitest + Vue Test Utils) – plus 12 end-to-end tests with Playwright (four of them accessibility scans with axe-core). What they cover and the latest results are in [**tests.md**](tests.md).
 
 ```bash
 cd tests/JustOne.Tests && dotnet test     # backend
 cd vue-frontend && npm test               # frontend
 cd vue-frontend && npm run test:e2e       # end-to-end (real browser and backend, port 5250 must be free)
+cd vue-frontend && npm run test:coverage  # frontend with a coverage report
 ```
 
 ## Contributing

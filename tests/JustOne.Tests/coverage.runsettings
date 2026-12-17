@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Run: dotnet test with the settings option pointing at this file, plus the XPlat Code Coverage collector -->
+<RunSettings>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="XPlat Code Coverage">
+        <Configuration>
+          <!-- Generated code (EF migrations, OpenAPI XML-comment support) would only inflate the numbers. -->
+          <ExcludeByFile>**/Migrations/**/*.cs,**/*.g.cs,**/obj/**</ExcludeByFile>
+          <Exclude>[*]*OpenApiXmlCommentSupport*</Exclude>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+</RunSettings>

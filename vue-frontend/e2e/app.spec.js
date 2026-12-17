@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { test, expect } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
 
 // Step screenshots for the docs: only when E2E_SCREENSHOTS=1 is set, otherwise a no-op.
 // They are written to docs/tests/e2e/ and overwrite the previous ones.
@@ -34,6 +35,15 @@ async function register(page, user) {
   await page.getByLabel('Password').fill(user.password)
   await page.getByRole('button', { name: 'Create account' }).click()
   await expect(page.getByRole('heading', { level: 1, name: `Hi ${user.firstName}` })).toBeVisible()
+}
+
+// Opens the "⋮" menu of an entry and picks an item. The menu closes on any scroll (by design),
+// and Playwright's own scroll-into-view can race with that, so the two clicks are retried together.
+async function chooseFromMenu(page, entry, item) {
+  await expect(async () => {
+    await entry.getByRole('button', { name: 'More options' }).click()
+    await page.getByRole('menuitem', { name: item }).click({ timeout: 2000 })
+  }).toPass({ timeout: 15000 })
 }
 
 test('wrong password shows an error and stays on the login page', async ({ page }) => {
@@ -82,7 +92,7 @@ test('register, post a text, comment, sign the guestbook, log out and back in', 
   await expect(page.getByLabel('Your words for today')).toHaveCount(0)
 
   // The calendar shows it; opening it shows the full text and the comments.
-  await page.getByRole('button', { name: /^Your text for today/ }).click()
+  await page.getByRole('button', { name: /Your text for today/ }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
   await expect(dialog.locator('blockquote')).toHaveText(poem)
@@ -143,7 +153,7 @@ test('today’s post can be deleted after confirming', async ({ page }) => {
 
   await expect(page.getByText('Today’s post was deleted. You can post something new.')).toBeVisible()
   await expect(page.getByText('You haven’t posted today yet.')).toBeVisible()
-  await expect(page.getByRole('button', { name: /^Today, .* – add a post$/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Add post – today/ })).toBeVisible()
   await snap(page, '09-deleted', { toasts: true })
 })
 
@@ -189,14 +199,12 @@ test('reporting, blocking, unblocking and a private guestbook all work across tw
   await strangerPage.reload()
   const entry = strangerPage.locator('.entry').filter({ hasText: message })
   await expect(entry).toBeVisible()
-  await entry.getByRole('button', { name: 'More options' }).click()
-  await strangerPage.getByRole('menuitem', { name: 'Report' }).click()
+  await chooseFromMenu(strangerPage, entry, 'Report')
   await strangerPage.getByRole('button', { name: 'Send report' }).click()
   await expect(strangerPage.getByText('Thanks, we received your report.')).toBeVisible()
 
   // Blocking removes it from the stranger's own view right away.
-  await entry.getByRole('button', { name: 'More options' }).click()
-  await strangerPage.getByRole('menuitem', { name: 'Block' }).click()
+  await chooseFromMenu(strangerPage, entry, 'Block')
   await expect(strangerPage.getByText(`${owner.firstName} T. is blocked.`)).toBeVisible()
   await expect(entry).toHaveCount(0)
   await strangerPage.evaluate(() => window.scrollTo(0, 0))
@@ -227,3 +235,141 @@ test('reporting, blocking, unblocking and a private guestbook all work across tw
   await ownerContext.close()
   await strangerContext.close()
 })
+
+test('muting hides a guestbook author silently and can be undone', async ({ browser }) => {
+  const ownerContext = await browser.newContext()
+  const strangerContext = await browser.newContext()
+  const ownerPage = await ownerContext.newPage()
+  const strangerPage = await strangerContext.newPage()
+  const owner = { ...newUser(), firstName: 'Mona' }
+  const stranger = { ...newUser(), firstName: 'Sven' }
+
+  await register(ownerPage, owner)
+  await register(strangerPage, stranger)
+
+  const message = `Muted entry ${Date.now()}`
+  await ownerPage.getByLabel('New entry').fill(message)
+  await ownerPage.getByRole('button', { name: 'Post entry' }).click()
+  await expect(ownerPage.locator('.entry').filter({ hasText: message })).toBeVisible()
+
+  await strangerPage.reload()
+  const entry = strangerPage.locator('.entry').filter({ hasText: message })
+  await expect(entry).toBeVisible()
+  await chooseFromMenu(strangerPage, entry, 'Mute')
+  await expect(strangerPage.getByText(`You won't see ${owner.firstName} T.'s entries anymore.`)).toBeVisible()
+  await expect(entry).toHaveCount(0)
+
+  // Silent: the muted person still sees their own entry and is not told anything.
+  await ownerPage.reload()
+  await expect(ownerPage.locator('.entry').filter({ hasText: message })).toBeVisible()
+
+  await strangerPage.getByRole('button', { name: 'Privacy and safety settings' }).click()
+  await strangerPage.getByRole('button', { name: 'Unmute' }).click()
+  await strangerPage.getByRole('button', { name: 'Close' }).click()
+  await strangerPage.reload()
+  await expect(strangerPage.locator('.entry').filter({ hasText: message })).toBeVisible()
+
+  await ownerContext.close()
+  await strangerContext.close()
+})
+
+test('the comments switch is saved and still off after a reload', async ({ page }) => {
+  await register(page, newUser())
+  const openDialog = () => page.getByRole('button', { name: 'Privacy and safety settings' }).click()
+  const commentsSwitch = page.getByRole('switch', { name: 'Allow comments' })
+
+  await openDialog()
+  await expect(commentsSwitch).toHaveAttribute('aria-checked', 'true')
+  await commentsSwitch.click()
+  await expect(commentsSwitch).toHaveAttribute('aria-checked', 'false')
+  await page.getByRole('button', { name: 'Close' }).click()
+
+  await page.reload()
+  await openDialog()
+  await expect(commentsSwitch).toHaveAttribute('aria-checked', 'false')
+})
+
+// Automated accessibility scan (axe-core): WCAG 2.0/2.1 A and AA rules.
+async function expectNoA11yViolations(page, context) {
+  const { violations } = await new AxeBuilder({ page })
+    .exclude('#__vue-devtools-container__') // dev-only overlay from vite-plugin-vue-devtools
+    .exclude('.panel-entry-btn')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze()
+  const summary = violations.map((v) => `${v.id} (${v.impact}): ${v.help} – ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)
+  expect(summary, `accessibility violations on ${context}`).toEqual([])
+}
+
+test('the login and registration pages have no accessibility violations', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
+  await expectNoA11yViolations(page, 'login')
+
+  await page.getByRole('link', { name: 'Create an account' }).click()
+  await expect(page.getByRole('heading', { name: 'Create account' })).toBeVisible()
+  await expectNoA11yViolations(page, 'registration')
+})
+
+test('the calendar, post dialog and privacy dialog have no accessibility violations', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Try the demo account' }).click()
+  await expect(page.getByText(/\d+ of \d+ days posted/)).toBeVisible()
+  await expectNoA11yViolations(page, 'calendar')
+
+  await page.getByRole('button', { name: /(Photo|Text) from / }).first().click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await expectNoA11yViolations(page, 'post dialog')
+  await page.keyboard.press('Escape')
+
+  await page.getByRole('button', { name: 'Privacy and safety settings' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await expectNoA11yViolations(page, 'privacy dialog')
+})
+
+test('the dark theme has no accessibility violations', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('theme', 'dark'))
+  await page.goto('/')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
+  await expectNoA11yViolations(page, 'login (dark)')
+
+  await page.getByRole('button', { name: 'Try the demo account' }).click()
+  await expect(page.getByText(/\d+ of \d+ days posted/)).toBeVisible()
+  await expectNoA11yViolations(page, 'calendar (dark)')
+
+  await page.getByRole('button', { name: /(Photo|Text) from / }).first().click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await expectNoA11yViolations(page, 'post dialog (dark)')
+  await page.keyboard.press('Escape')
+
+  await page.getByRole('button', { name: 'Privacy and safety settings' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await expectNoA11yViolations(page, 'privacy dialog (dark)')
+})
+
+test('the entry menu, report dialog and delete confirmation have no accessibility violations', async ({ page }) => {
+  await register(page, newUser())
+
+  // The e2e backend runs in demo mode, so the guestbook already holds entries from other people.
+  const entry = page.locator('.entry').first()
+  await expect(entry).toBeVisible()
+  await chooseFromMenu(page, entry, 'Report')
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await expectNoA11yViolations(page, 'report dialog')
+  await page.keyboard.press('Escape')
+
+  const todayCard = page.locator('.today-card')
+  await todayCard.getByRole('radio', { name: 'Text' }).click()
+  await page.getByLabel('Your words for today').fill('A thought to scan')
+  await expectNoA11yViolations(page, 'text editor')
+  await todayCard.getByRole('button', { name: 'Post', exact: true }).click()
+  await expect(page.getByText('Done for today ✓')).toBeVisible()
+  // Scan once the toast has finished fading in; axe would measure its half-transparent colours.
+  await expect(page.locator('.toast').first()).toHaveCSS('opacity', '1')
+  await expectNoA11yViolations(page, 'calendar with today\'s post')
+
+  await todayCard.getByRole('button', { name: 'Delete' }).click()
+  await expect(page.getByRole('button', { name: 'Delete post' })).toBeVisible()
+  await expectNoA11yViolations(page, 'delete confirmation')
+})
+

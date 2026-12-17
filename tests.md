@@ -1,13 +1,13 @@
 # Tests
 
-JustOne has automated tests for both halves of the app: **67 backend tests** (xUnit) and **81 frontend tests** (Vitest), plus 6 end-to-end tests. The backend and frontend suites run without a browser, without a real database and without network access – a full run of both takes about 10 seconds.
+JustOne has automated tests for both halves of the app: **80 backend tests** (xUnit) and **99 frontend tests** (Vitest), plus 12 end-to-end tests (including automated accessibility scans). The backend and frontend suites run without a browser, without a real database and without network access – a full run of both takes about 10 seconds.
 
-| | Backend | Frontend |
-| --- | --- | --- |
-| Framework | xUnit, `Microsoft.AspNetCore.Mvc.Testing` | Vitest, Vue Test Utils, jsdom |
-| Location | [`tests/JustOne.Tests`](tests/JustOne.Tests) | [`vue-frontend/tests`](vue-frontend/tests) |
-| Kind | Integration tests through the real HTTP pipeline + unit tests | Component and logic tests with a mocked API |
-| Tests | 67 ✓ | 81 ✓ |
+| | Backend | Frontend | End-to-end |
+| --- | --- | --- | --- |
+| Framework | xUnit, `Microsoft.AspNetCore.Mvc.Testing` | Vitest, Vue Test Utils, jsdom | Playwright (Chromium) |
+| Location | [`tests/JustOne.Tests`](tests/JustOne.Tests) | [`vue-frontend/tests`](vue-frontend/tests) | [`vue-frontend/e2e`](vue-frontend/e2e) |
+| Kind | Integration tests through the real HTTP pipeline + unit tests | Component and logic tests with a mocked API | Real browser, real backend with a throwaway database |
+| Tests | 80 ✓ | 99 ✓ | 12 ✓ |
 
 ## Running the tests
 
@@ -19,6 +19,17 @@ dotnet test
 ```
 
 The test project starts the real API in memory (`WebApplicationFactory<Program>`). Every test class gets its own **in-memory SQLite database** with all migrations applied, and uploaded files go to a **temporary folder** that is deleted afterwards – your `justone.db` and `wwwroot/uploads` are never touched. The seeded accounts (`admin@justone.com`, `anna@justone.com`) exist in every test database, just like in the app.
+
+**Startup and demo mode** – [`ProgramTests.cs`](tests/JustOne.Tests/ProgramTests.cs), [`DemoDataTests.cs`](tests/JustOne.Tests/DemoDataTests.cs)
+
+| Test | Checks |
+| --- | --- |
+| CORS | Outside development only `http://localhost:5173` may call the API; in development any localhost port (Vite moves to 5174, 5175, …) but no other host and no malformed origin |
+| Swagger | Not published outside development; in development it describes the API with a bearer scheme (this test found a real bug: Swagger crashed on the upload endpoints) |
+| Static files | An uploaded image is served at its `/uploads/...` URL without a token |
+| Tokens | A tampered token is rejected with `401` |
+| Demo data | Anna and her three friends can log in; previous and current month are filled except for exactly three missed days per user and today; photos land in the uploads folder and are served; comments exist on some posts; the guestbook has 7 entries |
+| Demo data, edge cases | A second run changes nothing; without a `SeedData` folder the seeder skips itself and the app still starts; the demo flag is ignored outside development |
 
 ### Frontend
 
@@ -38,7 +49,7 @@ npx playwright install chromium   # once
 npm run test:e2e
 ```
 
-Playwright starts the real backend in demo mode with its own throwaway database (`asp-backend/e2e.db`, deleted before every run) and the Vite dev server on port 5175, then drives Chromium. Port 5250 must be free – stop a running backend first. [`e2e/app.spec.js`](vue-frontend/e2e/app.spec.js) covers 6 scenarios: wrong password, demo login, the full journey (register → text post → open it from the calendar → comment → guestbook entry → log out → log back in, post still there), deleting today's post after confirming, uploading a photo as today's post, and a two-account scenario (two separate browser contexts) that reports, blocks and unblocks a guestbook author and checks that a private guestbook stays hidden from the other account.
+Playwright starts the real backend in demo mode with its own throwaway database (`asp-backend/e2e.db`, deleted before every run) and the Vite dev server on port 5175, then drives Chromium. Port 5250 must be free – stop a running backend first. [`e2e/app.spec.js`](vue-frontend/e2e/app.spec.js) covers 12 scenarios: wrong password, demo login, the full journey (register → text post → open it from the calendar → comment → guestbook entry → log out → log back in, post still there), deleting today's post after confirming, uploading a photo as today's post, two accounts in separate browser contexts (report, block and unblock a guestbook author; a private guestbook stays hidden from the other account), muting (silent, reversible), the "Allow comments" switch surviving a reload, and four accessibility scans with [axe-core](https://github.com/dequelabs/axe-core) against the WCAG 2.0/2.1 A and AA rules: login and registration, calendar with post dialog and privacy dialog, the same screens in the dark theme, and the entry menu, report dialog, text editor and delete confirmation.
 
 To refresh the step screenshots in [`docs/tests/e2e`](docs/tests/e2e), run the same tests with `E2E_SCREENSHOTS=1` (a normal run doesn't write any images):
 
@@ -49,6 +60,17 @@ E2E_SCREENSHOTS=1 npm run test:e2e        # Git Bash / macOS / Linux
 ```powershell
 $env:E2E_SCREENSHOTS=1; npm run test:e2e; Remove-Item Env:E2E_SCREENSHOTS   # PowerShell
 ```
+
+### Code coverage
+
+Measured on the same test suites (generated code such as EF migrations is excluded):
+
+| | Lines | Branches | How |
+| --- | --- | --- | --- |
+| Backend | 95.3 % | 90.5 % | `dotnet test --settings coverage.runsettings --collect:"XPlat Code Coverage"` in `tests/JustOne.Tests` (Coverlet, Cobertura XML in `TestResults/`) |
+| Frontend | 88.9 % | 86.5 % | `npm run test:coverage` in `vue-frontend` (Vitest + v8, HTML report in `coverage/`) |
+
+On the backend every controller is above 79 % (the lowest is `SettingsController`); on the frontend the remaining gaps are mostly error branches of dialogs and `ImageModal`. What is still missing is listed under "Not covered yet".
 
 ## What is tested
 
@@ -137,6 +159,7 @@ $env:E2E_SCREENSHOTS=1; npm run test:e2e; Remove-Item Env:E2E_SCREENSHOTS   # Po
 | Today's post | Updated optimistically after posting/deleting |
 | Errors | Error message on failure, `retry()` loads again |
 | `useTheme` | System → light → dark → system, remembered in `localStorage`, invalid values ignored |
+| Axios client ([`api/axios.test.js`](vue-frontend/tests/api/axios.test.js)) | Token and `X-Timezone` on every request, none without a login; a `401` refreshes once and repeats the request with the new token; a failed refresh logs out; no endless loop when the repeat is rejected too; other errors don't touch the session |
 
 **Components** – [`components/`](vue-frontend/tests/components)
 
@@ -148,6 +171,7 @@ $env:E2E_SCREENSHOTS=1; npm run test:e2e; Remove-Item Env:E2E_SCREENSHOTS   # Po
 | `Comments` | Names and "You" badge, empty state, **Enter** sends, **Shift+Enter** doesn't, text is kept when sending fails, emoji picker |
 | `Guestbook` | Public hint, everyone's entries, own entry marked, new entry on top, empty state |
 | `Register` | Visible labels, registers with the entered data, lists Identity's rejection reasons and marks the password field invalid, explains an unreachable server, switch to login |
+| `App`, `AppHeader`, `AppFooter`, `ToastHost` ([`Shell.test.js`](vue-frontend/tests/components/Shell.test.js)) | Login ↔ registration switch, greeting and the three main cards when logged in, back to the login form (not registration) after logging out; header with theme cycling, user chip, privacy dialog and logout; footer details with the legal pages as plain text; toasts as a polite live region that can be dismissed and disappear on their own |
 | `Login` | Visible labels, login with the entered data, demo button logs in as Anna, wrong password explained, switch to registration |
 | `EntryMenu` | Opens on click, emits the chosen action and closes, closes on an outside click |
 | `ReportDialog` | Defaults to the first reason, submits the chosen one, cancel sends nothing |
@@ -157,17 +181,17 @@ $env:E2E_SCREENSHOTS=1; npm run test:e2e; Remove-Item Env:E2E_SCREENSHOTS   # Po
 
 ## Results
 
-### Backend – 67 passed
+### Backend – 80 passed
 
-![Backend test run: 67 passed](docs/tests/backend-tests.png)
+![Backend test run: 80 passed](docs/tests/backend-tests.png)
 
-### Frontend – 81 passed
+### Frontend – 99 passed
 
-![Frontend test run: 81 passed](docs/tests/frontend-tests.png)
+![Frontend test run: 99 passed](docs/tests/frontend-tests.png)
 
-### End-to-end – 6 passed
+### End-to-end – 12 passed
 
-![End-to-end test run with Playwright: 6 passed](docs/tests/e2e-tests.png)
+![End-to-end test run with Playwright: 12 passed](docs/tests/e2e-tests.png)
 
 #### What the browser saw
 
@@ -195,7 +219,7 @@ Taken by the end-to-end tests themselves, right after the assertions of each ste
 
 ## Not covered yet
 
-- Mute and the "Allow comments" switch in the end-to-end tests: another account can't reach someone else's posts through the UI, so a refused comment is only checked by xUnit and Vitest. Reporting, blocking, unblocking and the private guestbook are covered end to end through the guestbook.
-- A moderation queue for reports – they are stored and can be queried directly, but nothing in the app lists them yet.
-- Automated accessibility checks (e.g. axe) – contrast and labels are covered by the design tokens and the component tests above, but not scanned.
-- Code coverage reports (`dotnet test --collect:"XPlat Code Coverage"` and `@vitest/coverage-v8` would add them).
+- A refused comment seen from the other account in the end-to-end tests: another account can't reach someone else's posts through the UI, so "Allow comments" and blocking on comments are only checked by xUnit and Vitest (the switch itself and the guestbook side are covered end to end).
+- A moderation queue for reports – they are stored and can be queried directly, but nothing in the app lists them yet, so there is nothing to test.
+- Error and edge branches in the larger dialogs (`ImageModal`, `ManageSafetyDialog`, `TodayCard`) – the coverage report lists the exact lines.
+- Accessibility beyond what axe can detect automatically: reading order with a screen reader, keyboard-only walkthroughs and the mobile layout are not checked by a test.
