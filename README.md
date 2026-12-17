@@ -4,13 +4,13 @@ A social network with one simple rule: **one post per day, nothing more** – a 
 
 **Status:** actively in development – a portfolio project built for software developer job applications.
 
-[![Tests](https://github.com/TranceMeli/JustOne/actions/workflows/allure.yml/badge.svg)](https://github.com/TranceMeli/JustOne/actions/workflows/allure.yml)
-[![Test dashboard](https://img.shields.io/badge/test%20dashboard-live-4352EA)](https://trancemeli.github.io/JustOne/justone-dashboard.html)
-[![Allure report](https://img.shields.io/badge/Allure%20report-open-orange)](https://trancemeli.github.io/JustOne/)
-![Tests](https://img.shields.io/badge/tests-191%20passed-brightgreen)
-![Backend coverage](https://img.shields.io/badge/backend%20coverage-95%25-brightgreen)
-![Frontend coverage](https://img.shields.io/badge/frontend%20coverage-87%25-green)
-![Accessibility](https://img.shields.io/badge/accessibility-axe--core%20clean-brightgreen)
+[![Tests](https://img.shields.io/github/actions/workflow/status/TranceMeli/JustOne/allure.yml?branch=main&label=tests&style=for-the-badge)](https://github.com/TranceMeli/JustOne/actions/workflows/allure.yml)
+[![Test dashboard](https://img.shields.io/badge/test%20dashboard-live-4352EA?style=for-the-badge)](https://trancemeli.github.io/JustOne/justone-dashboard.html)
+[![Allure report](https://img.shields.io/badge/Allure%20report-open-orange?style=for-the-badge)](https://trancemeli.github.io/JustOne/)
+![Tests passed](https://img.shields.io/badge/tests-191%20passed-brightgreen?style=for-the-badge)
+![Backend coverage](https://img.shields.io/badge/backend%20coverage-95%25-brightgreen?style=for-the-badge)
+![Frontend coverage](https://img.shields.io/badge/frontend%20coverage-87%25-green?style=for-the-badge)
+![Accessibility](https://img.shields.io/badge/accessibility-axe--core%20clean-brightgreen?style=for-the-badge)
 
 ![.NET](https://img.shields.io/badge/.NET%2010-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)
 ![C#](https://img.shields.io/badge/C%23-239120?style=for-the-badge&logo=csharp&logoColor=white)
