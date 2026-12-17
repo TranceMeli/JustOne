@@ -7,6 +7,9 @@ using static JustOne.Models.PostModels;
 namespace JustOne.Tests;
 
 // Comments and the public guestbook: what other users can see and how authors are shown.
+[AllureParentSuite("Backend")]
+[AllureFeature("Comments and guestbook")]
+[AllureSeverity(SeverityLevel.normal)]
 public class CommunityTests(JustOneFactory factory) : IClassFixture<JustOneFactory>
 {
     private async Task<int> CreatePostAsync(HttpClient client) =>

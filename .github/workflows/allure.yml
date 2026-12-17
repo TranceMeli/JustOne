@@ -1,0 +1,125 @@
+# Runs all three test suites and publishes one Allure report on GitHub Pages.
+#
+# One-time setup in the repository (Settings -> Pages): set "Source" to "GitHub Actions".
+# Until then the report is still built and kept as a downloadable artifact of every run.
+#
+# Only pushes to main publish the report. Pull requests run the same tests and upload the report
+# as an artifact, but never touch the public page.
+name: Tests and Allure report
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer run replaces an older one for the same branch; the Pages deployment is never cancelled midway.
+concurrency:
+  group: allure-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ALLURE: '1'
+      RESULTS: ${{ github.workspace }}/allure-results
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: vue-frontend/package-lock.json
+
+      - name: Install frontend packages and the Chromium browser
+        working-directory: vue-frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Prepare the results folder
+        run: |
+          mkdir -p "$RESULTS"
+          {
+            echo "OS=$(lsb_release -ds)"
+            echo ".NET=$(dotnet --version)"
+            echo "Node=$(node --version)"
+            echo "Browser=Chromium (Playwright)"
+            echo "Commit=$(git rev-parse --short HEAD)"
+          } > "$RESULTS/environment.properties"
+          # Allure.Xunit reads its results folder from the file named in ALLURE_CONFIG.
+          echo "{\"allure\":{\"directory\":\"$RESULTS\"}}" > "$RUNNER_TEMP/allure-xunit.json"
+          echo "ALLURE_CONFIG=$RUNNER_TEMP/allure-xunit.json" >> "$GITHUB_ENV"
+
+      # The three suites run one after the other and all of them always run, so the report is complete
+      # even when one fails. The last step turns any failure into a failed job.
+      - name: Backend tests (xUnit)
+        id: backend
+        continue-on-error: true
+        working-directory: tests/JustOne.Tests
+        run: dotnet test --settings allure.runsettings --collect:'XPlat Code Coverage' --results-directory "$GITHUB_WORKSPACE/coverage-backend"
+
+      - name: Frontend tests (Vitest)
+        id: frontend
+        continue-on-error: true
+        working-directory: vue-frontend
+        run: npx vitest run --coverage
+
+      - name: End-to-end tests (Playwright)
+        id: e2e
+        continue-on-error: true
+        working-directory: vue-frontend
+        run: npx playwright test
+
+      - name: Build the Allure report
+        # Earlier runs live in a history file that is published next to the report.
+        run: |
+          curl -fsSL "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/allure-history.jsonl" -o allure-history.jsonl || echo "No history yet - this is the first published run."
+          node vue-frontend/node_modules/allure/cli.js generate --clean
+          # Our own dashboard pages go next to the Allure report (justone-dashboard.html and friends).
+          node scripts/test-dashboard.mjs
+          cp allure-history.jsonl allure-report/ || true
+
+      - name: Keep the report as an artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-report
+          path: allure-report
+          retention-days: 30
+
+      - name: Upload the report for GitHub Pages
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: allure-report
+
+      - name: Fail the job if any suite failed
+        if: steps.backend.outcome == 'failure' || steps.frontend.outcome == 'failure' || steps.e2e.outcome == 'failure'
+        run: |
+          echo "backend: ${{ steps.backend.outcome }}, frontend: ${{ steps.frontend.outcome }}, end-to-end: ${{ steps.e2e.outcome }}"
+          exit 1
+
+  publish:
+    needs: test
+    # Runs even when tests failed (a red report is still worth publishing), but only for main.
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.test.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

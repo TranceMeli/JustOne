@@ -1,6 +1,22 @@
 import { fileURLToPath } from 'node:url'
 import { test, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
+import * as allure from 'allure-js-commons'
+
+// Allure report structure: every scenario is grouped by what it is about (no-ops without ALLURE=1).
+const FEATURES = [
+  [/accessibility/, 'Accessibility', 'normal'],
+  [/reporting|muting|comments switch/, 'Safety and privacy', 'critical'],
+  [/photo|deleted/, 'Posts', 'critical'],
+  [/password|demo account|register/, 'Authentication', 'blocker']
+]
+test.beforeEach(async () => {
+  const title = test.info().title
+  await allure.parentSuite('End-to-end')
+  const [, feature, severity] = FEATURES.find(([pattern]) => pattern.test(title)) ?? [null, 'Other', 'normal']
+  await allure.feature(feature)
+  await allure.severity(severity)
+})
 
 // Step screenshots for the docs: only when E2E_SCREENSHOTS=1 is set, otherwise a no-op.
 // They are written to docs/tests/e2e/ and overwrite the previous ones.
@@ -296,6 +312,8 @@ async function expectNoA11yViolations(page, context) {
     .exclude('.panel-entry-btn')
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze()
+  // The raw axe result stays in the Allure report, so a clean scan is visible as evidence too.
+  await test.info().attach(`axe: ${context}`, { body: JSON.stringify(violations, null, 2), contentType: 'application/json' })
   const summary = violations.map((v) => `${v.id} (${v.impact}): ${v.help} – ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)
   expect(summary, `accessibility violations on ${context}`).toEqual([])
 }

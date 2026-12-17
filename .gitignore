@@ -40,3 +40,9 @@ Thumbs.db
 # Coverage reports
 coverage/
 **/TestResults/
+
+# Allure test report: generated, never committed
+allure-results/
+allure-report/
+allure-history.jsonl
+coverage-backend/

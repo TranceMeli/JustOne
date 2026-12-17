@@ -5,6 +5,9 @@ using static JustOne.Models.PostModels;
 
 namespace JustOne.Tests;
 
+[AllureParentSuite("Backend")]
+[AllureFeature("Posts")]
+[AllureSeverity(SeverityLevel.critical)]
 public class PostsTests(JustOneFactory factory) : IClassFixture<JustOneFactory>
 {
     private static readonly DateTime UtcToday = DateTime.UtcNow.Date;

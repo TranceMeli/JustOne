@@ -61,6 +61,39 @@ E2E_SCREENSHOTS=1 npm run test:e2e        # Git Bash / macOS / Linux
 $env:E2E_SCREENSHOTS=1; npm run test:e2e; Remove-Item Env:E2E_SCREENSHOTS   # PowerShell
 ```
 
+### All suites with the test dashboard and Allure report
+
+One command runs the backend, frontend and end-to-end suites (with coverage) and builds two things from the results: the project's own **test dashboard** and a full [Allure 3](https://allurereport.org/) report:
+
+```powershell
+powershell -File scripts\run-all-tests.ps1            # run everything, then show the dashboard on http://localhost:5310
+powershell -File scripts\run-all-tests.ps1 -NoOpen    # only build it (allure-report/)
+node scripts\serve-report.mjs                          # show the last report again (the pages need a server)
+powershell -File scripts\run-all-tests.ps1 -SkipE2E   # without the browser tests
+```
+
+The script stops with a hint if port 5250 is taken, always runs all three suites (so the report is complete even when one fails) and exits with 0 only if everything passed. A normal `dotnet test`, `npm test` or `npm run test:e2e` writes nothing extra: the Allure output is switched on by the environment variable `ALLURE=1`, which the script sets.
+
+**The dashboard** has four pages in the colours of the app (`scripts/test-dashboard.mjs`, plain HTML without external files, light and dark): **Dashboard** (key figures, testing pyramid, duration by suite, trend over the runs, slowest tests, coverage, accessibility checks, flaky tests, `npm audit` and NuGet scan), **Tests** (every test, searchable and filterable by suite, layer, failed and slow, sortable by time), **Coverage** (backend and frontend by folder and by file, weakest first) and **Runs** (every earlier run with its change to the one before).
+
+![Test dashboard](docs/tests/dashboard.png)
+
+| Tests | Coverage | Runs |
+| --- | --- | --- |
+| ![Tests page](docs/tests/dashboard-tests.png) | ![Coverage page](docs/tests/dashboard-coverage.png) | ![Runs page](docs/tests/dashboard-runs.png) |
+
+**The Allure report** (`index.html`, linked from the dashboard) has the steps, screenshots and traces of every test:
+
+![Allure report: 191 tests grouped by layer and feature](docs/tests/allure-report.png)
+
+![Allure graphs: status, severity and history](docs/tests/allure-graphs.png)
+
+- **Structure:** layer (Backend, Frontend, End-to-end) → feature (Authentication, Posts, Comments and guestbook, Safety and privacy, Accessibility, …) with a severity per test. The labels come from attributes in the xUnit classes and from `tests/setup.js` and `e2e/app.spec.js`.
+- **Attachments:** Playwright adds a screenshot and a trace for failures, and the raw axe-core result of every accessibility scan (also when it is clean).
+- **Trends and flaky tests:** the results of earlier runs are kept in `allure-history.jsonl` (not committed). With the script, Playwright retries a failed test once, so the report can flag it as flaky instead of just failing.
+- **Setup:** [`allurerc.mjs`](allurerc.mjs) (report settings), [`scripts/run-all-tests.ps1`](scripts/run-all-tests.ps1), [`tests/JustOne.Tests/allure.runsettings`](tests/JustOne.Tests/allure.runsettings), and the adapters `Allure.Xunit`, `allure-vitest` and `allure-playwright`. `xunit.runner.visualstudio` is pinned to 2.8.x because the 3.x runner cannot load the xUnit v2 Allure reporter.
+- **GitHub Pages:** [`.github/workflows/allure.yml`](.github/workflows/allure.yml) runs the same suites on every push to `main`, publishes the dashboard (`justone-dashboard.html`) and the report and carries the history over from run to run. Pull requests only get the report as a downloadable artifact. In the repository settings, Pages needs its source set to "GitHub Actions".
+
 ### Code coverage
 
 Measured on the same test suites (generated code such as EF migrations is excluded):

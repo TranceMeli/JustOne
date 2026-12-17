@@ -9,6 +9,9 @@ using static JustOne.Models.PostModels;
 namespace JustOne.Tests;
 
 // Demo mode: sample users with nearly complete calendars, comments and guestbook entries.
+[AllureParentSuite("Backend")]
+[AllureFeature("Startup and demo mode")]
+[AllureSeverity(SeverityLevel.minor)]
 public class DemoDataTests(DemoFactory factory) : IClassFixture<DemoFactory>
 {
     private static async Task<CalendarResponse> CalendarAsync(HttpClient client, int year, int month) =>
@@ -96,6 +99,9 @@ public class DemoDataTests(DemoFactory factory) : IClassFixture<DemoFactory>
     }
 }
 
+[AllureParentSuite("Backend")]
+[AllureFeature("Startup and demo mode")]
+[AllureSeverity(SeverityLevel.minor)]
 public class DemoDataEdgeCaseTests
 {
     [Fact]

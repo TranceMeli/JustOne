@@ -206,6 +206,8 @@ cd vue-frontend && npm run test:e2e       # end-to-end (real browser and backend
 cd vue-frontend && npm run test:coverage  # frontend with a coverage report
 ```
 
+To run all three suites and open them as one test dashboard (pyramid, trend, coverage, every test) plus the full Allure report, use `powershell -File scripts\run-all-tests.ps1` – see [tests.md](tests.md#all-suites-with-the-allure-dashboard).
+
 ## Contributing
 
 Contributions and suggestions are welcome: open an issue first for bigger changes, and make sure the tests above pass before you open a pull request.

@@ -7,6 +7,9 @@ using Microsoft.Extensions.Options;
 namespace JustOne.Tests;
 
 // Small, isolated pieces that don't need the web server.
+[AllureParentSuite("Backend")]
+[AllureFeature("Unit tests")]
+[AllureSeverity(SeverityLevel.normal)]
 public class UserNamesTests
 {
     [Theory]
@@ -20,6 +23,9 @@ public class UserNamesTests
     }
 }
 
+[AllureParentSuite("Backend")]
+[AllureFeature("Unit tests")]
+[AllureSeverity(SeverityLevel.critical)]
 public class TokenServiceTests
 {
     private static readonly JwtSettings Settings = new()
@@ -59,6 +65,9 @@ public class TokenServiceTests
     }
 }
 
+[AllureParentSuite("Backend")]
+[AllureFeature("Unit tests")]
+[AllureSeverity(SeverityLevel.critical)]
 public class RefreshTokenTests
 {
     [Fact]

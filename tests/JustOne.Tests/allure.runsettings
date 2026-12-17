@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Makes xUnit write Allure results (the folder comes from the ALLURE_CONFIG environment variable, see scripts/run-all-tests.ps1)
+     and, with the XPlat Code Coverage collector, measures coverage for the dashboard. -->
+<RunSettings>
+  <xUnit>
+    <ReporterSwitch>allure</ReporterSwitch>
+  </xUnit>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="XPlat Code Coverage">
+        <Configuration>
+          <ExcludeByFile>**/Migrations/**/*.cs,**/*.g.cs,**/obj/**</ExcludeByFile>
+          <Exclude>[*]*OpenApiXmlCommentSupport*</Exclude>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+</RunSettings>

@@ -5,6 +5,9 @@ using JustOne.Tests.Infrastructure;
 
 namespace JustOne.Tests;
 
+[AllureParentSuite("Backend")]
+[AllureFeature("Authentication")]
+[AllureSeverity(SeverityLevel.critical)]
 public class AuthTests(JustOneFactory factory) : IClassFixture<JustOneFactory>
 {
     [Fact]

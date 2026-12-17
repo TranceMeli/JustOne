@@ -8,6 +8,9 @@ namespace JustOne.Tests;
 
 // Reporting, blocking and muting (SafetyController) and how they feed back into comments
 // and the guestbook.
+[AllureParentSuite("Backend")]
+[AllureFeature("Safety and privacy")]
+[AllureSeverity(SeverityLevel.critical)]
 public class SafetyTests(JustOneFactory factory) : IClassFixture<JustOneFactory>
 {
     private async Task<int> CreatePostAsync(HttpClient client) =>

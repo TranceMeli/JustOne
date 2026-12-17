@@ -5,6 +5,9 @@ using JustOne.Tests.Infrastructure;
 namespace JustOne.Tests;
 
 // Startup wiring in Program.cs: CORS, Swagger, static files and the authentication pipeline.
+[AllureParentSuite("Backend")]
+[AllureFeature("Startup and demo mode")]
+[AllureSeverity(SeverityLevel.normal)]
 public class ProgramTests(JustOneFactory factory) : IClassFixture<JustOneFactory>
 {
     private static HttpRequestMessage Preflight(string origin) =>
@@ -62,6 +65,9 @@ public class ProgramTests(JustOneFactory factory) : IClassFixture<JustOneFactory
     }
 }
 
+[AllureParentSuite("Backend")]
+[AllureFeature("Startup and demo mode")]
+[AllureSeverity(SeverityLevel.normal)]
 public class DevelopmentStartupTests(DemoFactory factory) : IClassFixture<DemoFactory>
 {
     [Fact]

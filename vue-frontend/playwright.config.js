@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig, devices } from '@playwright/test'
 
 // End-to-end tests: a real browser against the real backend and the Vite dev server.
@@ -6,16 +7,22 @@ import { defineConfig, devices } from '@playwright/test'
 // Port 5250 must be free, because the frontend always talks to http://localhost:5250.
 const FRONTEND_PORT = 5175
 
+// Set ALLURE=1 to also write Allure results (see scripts/run-all-tests.ps1). A single retry then
+// lets the report flag unstable tests as "flaky" instead of only failing them.
+const ALLURE = Boolean(process.env.ALLURE)
+const ALLURE_RESULTS = fileURLToPath(new URL('../allure-results', import.meta.url))
+
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: false,
   workers: 1,
-  retries: 0,
+  retries: ALLURE ? 1 : 0,
   timeout: 30_000,
-  reporter: 'list',
+  reporter: ALLURE ? [['list'], ['allure-playwright', { resultsDir: ALLURE_RESULTS }]] : 'list',
   use: {
     baseURL: `http://localhost:${FRONTEND_PORT}`,
     trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
