@@ -49,8 +49,8 @@ describe('PostCalendar', () => {
     expect(labels).toEqual([
       '1 November – missed',
       'Photo from 2 November',
-      'Text from 3 November',
-      'Today, 4 November – add a post',
+      '3 Morning fog on the river. – Text from 3 November',
+      '4 Add post – today, 4 November',
       '5 November'
     ])
     // Missed days have an icon and the word, not only a colour.

@@ -60,7 +60,7 @@ public class PostsController(AppDbContext db, IWebHostEnvironment env) : Control
 
     // POST /api/posts (multipart/form-data with EITHER an image "file" (photo or GIF) OR a "text")
     [HttpPost]
-    public async Task<IActionResult> Create([FromForm] IFormFile? file, [FromForm] string? text)
+    public async Task<IActionResult> Create(IFormFile? file, [FromForm] string? text)
     {
         if (ValidateContent(file, text) is { } error)
         {
@@ -93,7 +93,7 @@ public class PostsController(AppDbContext db, IWebHostEnvironment env) : Control
 
     // PUT /api/posts (multipart/form-data, same fields as POST) - may also switch between image and text
     [HttpPut]
-    public async Task<IActionResult> Update([FromForm] IFormFile? file, [FromForm] string? text)
+    public async Task<IActionResult> Update(IFormFile? file, [FromForm] string? text)
     {
         if (ValidateContent(file, text) is { } error)
         {

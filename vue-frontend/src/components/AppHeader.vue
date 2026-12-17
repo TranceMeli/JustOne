@@ -20,9 +20,10 @@ const themeInfo = computed(() => ({
 <template>
   <header class="app-header">
     <div class="inner">
-      <a href="/" class="brand" aria-label="JustOne – home">
+      <a href="/" class="brand">
         <span class="brand-mark" aria-hidden="true">1</span>
         <span>Just<span class="one">One</span></span>
+        <span class="visually-hidden"> – home</span>
       </a>
 
       <div class="actions">

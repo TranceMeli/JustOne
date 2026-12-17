@@ -26,13 +26,16 @@ const monthLabel = computed(() =>
 const monthName = computed(() => new Date(props.year, props.month - 1, 1).toLocaleDateString('en-GB', { month: 'long' }))
 const progress = computed(() => (props.elapsedCount ? Math.round((props.postedCount / props.elapsedCount) * 100) : 0))
 
+// A button's accessible name has to contain the text it shows (WCAG 2.5.3 "Label in Name"), so a
+// text post starts with its day number and excerpt, and today's empty tile with "N Add post".
 function dayLabel(d) {
   const date = `${d.day} ${monthName.value}`
   if (d.status === 'posted') {
     const what = d.kind === 'text' ? 'text' : 'photo'
-    return d.isToday ? `Your ${what} for today, ${date}` : `${what === 'text' ? 'Text' : 'Photo'} from ${date}`
+    const base = d.isToday ? `Your ${what} for today, ${date}` : `${what === 'text' ? 'Text' : 'Photo'} from ${date}`
+    return d.kind === 'text' && d.text ? `${d.day} ${d.text.replace(/\s+/g, ' ')} – ${base}` : base
   }
-  if (d.status === 'today') return `Today, ${date} – add a post`
+  if (d.status === 'today') return `${d.day} Add post – today, ${date}`
   if (d.status === 'missed') return `${date} – missed`
   return date
 }
@@ -105,11 +108,12 @@ function onDayClick(d) {
               <span v-if="d.kind === 'image'" class="thumb" aria-hidden="true">
                 <AppIcon name="image" />
               </span>
-              <span v-else-if="d.kind === 'text'" class="excerpt" aria-hidden="true">
+              <span class="num">{{ d.day }}</span>{{ ' ' }}
+              <span v-if="d.kind === 'text'" class="excerpt" aria-hidden="true">
                 <AppIcon name="quote" />
                 <span>{{ d.text }}</span>
               </span>
-              <span class="num">{{ d.day }}</span>
+              <template v-if="d.status === 'today'">{{ ' ' }}</template>
               <span v-if="d.status === 'today'" class="add">
                 <AppIcon name="plus" />
                 <span>Add post</span>
